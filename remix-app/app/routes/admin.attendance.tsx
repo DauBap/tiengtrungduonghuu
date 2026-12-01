@@ -3363,18 +3363,18 @@ function AdminAttendanceDashboard() {
             <Button
               type="button"
               variant="outline"
-              className="h-[38px] rounded-lg bg-card px-3.5 text-[13px] font-medium"
+              className="group h-[38px] rounded-lg bg-card px-3.5 text-[13px] font-medium hover:border-red-700 hover:bg-red-700 hover:text-white"
               onClick={() => setShowSummary(true)}
               disabled={!selectedClass || !classAttendanceSummary}
             >
-              <Users aria-hidden="true" className="mr-2 h-4 w-4 text-muted-foreground" />
+              <Users aria-hidden="true" className="mr-2 h-4 w-4 text-muted-foreground group-hover:text-white" />
               Tổng chuyên cần lớp
             </Button>
             {makeupLeaveRequests.length > 0 && (
               <Button
                 type="button"
                 variant="outline"
-                className="h-[38px] rounded-lg bg-card px-3.5 text-[13px] font-medium"
+                className="h-[38px] rounded-lg bg-card px-3.5 text-[13px] font-medium hover:border-red-700 hover:bg-red-700 hover:text-white"
                 onClick={() => setShowMakeupModal(true)}
               >
                 <CalendarDays aria-hidden="true" className="mr-2 h-4 w-4" />
