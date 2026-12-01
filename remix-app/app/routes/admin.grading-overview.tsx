@@ -173,6 +173,7 @@ function formatDate(value: string) {
 export async function loader({ request }: LoaderFunctionArgs) {
   const user = await requireRole(request, ["admin"]);
   const classes = await prisma.class.findMany({
+    where: { completedAt: null },
     select: {
       id: true,
       name: true,
