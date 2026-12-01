@@ -199,11 +199,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       },
       students: students.map(({ user: student }) => {
         const studentAttempts = attemptsByStudent.get(student.id) ?? [];
-        const latest = studentAttempts[0];
+        const visibleAttempts = selectedClass?.completedAt
+          ? studentAttempts.filter((attempt) => attempt.status === "RETURNED")
+          : studentAttempts;
+        const latest = visibleAttempts[0];
         return {
           ...student,
-          attemptCount: studentAttempts.length,
-          reviewAttempts: studentAttempts.map((attempt) => {
+          attemptCount: visibleAttempts.length,
+          reviewAttempts: visibleAttempts.map((attempt) => {
             const submittedAnswers = isRecord(attempt.answers) ? attempt.answers : {};
             const gradesByQuestion = new Map<string, Record<string, unknown>>();
             if (Array.isArray(attempt.grades)) {
@@ -252,7 +255,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             summary: latest.status === "RETURNED" ? `${latest.correctCount}/${latest.totalQuestions} câu` : null,
             percentage: latest.status === "RETURNED" ? latest.percentage : null,
             date: latest.completedAt.toISOString(),
-          } : null,
+          } : studentAttempts.length > 0 && selectedClass?.completedAt
+            ? {
+                status: "Không có bài đã trả kết quả",
+                summary: null,
+                percentage: null,
+                date: null,
+              }
+            : null,
         };
       }),
     };
