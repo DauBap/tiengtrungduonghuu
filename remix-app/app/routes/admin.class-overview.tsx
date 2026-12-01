@@ -4,8 +4,14 @@ import { Link, useLoaderData } from "react-router";
 import { ArrowUpRight, CalendarDays, CheckCircle2, ChevronDown, Circle, Search, Video, X } from "lucide-react";
 import { AppShell } from "~/components/layout/app-shell";
 import { Overlay } from "~/components/common/overlay";
+import { ConsecutiveAbsenceNotice } from "~/components/attendance/consecutive-absence-notice";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
+import { getStudentsAbsentForThreeConsecutiveSessions } from "~/lib/attendance-streak";
+import {
+  excludeHandledAbsenceAlerts,
+  type ConsecutiveAbsenceAlert,
+} from "~/lib/attendance-streak.server";
 import { formatSchedule, getVietnameseDateString, type ScheduleSlot } from "~/lib/schedule-utils";
 import { prisma } from "~/lib/prisma.server";
 import { requireRole } from "~/lib/session.server";
@@ -104,7 +110,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
             createdAt: true,
             recordingUrl: true,
             courseLesson: { select: { order: true, title: true } },
-            records: { select: { studentId: true, status: true } },
+            records: {
+              select: {
+                studentId: true,
+                status: true,
+                student: { select: { name: true } },
+              },
+            },
           },
         },
         studentScores: { select: { studentId: true, score: true, decision: true } },
@@ -120,11 +132,51 @@ export async function loader({ request }: LoaderFunctionArgs) {
       select: { hskLevel: true },
     }),
   ]);
+  const potentialAbsenceAlerts: ConsecutiveAbsenceAlert[] = classes.flatMap((classroom) => {
+    const recentSessions = [...classroom.attendanceSessions].reverse();
+    const latestSession = recentSessions[recentSessions.length - 1];
+    if (!latestSession) return [];
+
+    const absentStudentIds = getStudentsAbsentForThreeConsecutiveSessions(
+      recentSessions.map((session) => ({
+        id: session.id,
+        records: session.records,
+      })),
+      latestSession.id,
+    );
+    return latestSession.records
+      .filter(({ studentId }) => absentStudentIds.has(studentId))
+      .map(({ studentId, student }): ConsecutiveAbsenceAlert => ({
+        classId: classroom.id,
+        className: classroom.name,
+        studentId,
+        studentName: student.name ?? "Học viên",
+        sessionId: latestSession.id,
+        sessionDate: latestSession.date,
+        sessionCreatedAt: latestSession.createdAt,
+        sessions: recentSessions.slice(-3).map((session) => ({
+          id: session.id,
+          title: session.title,
+          date: session.date.toISOString().slice(0, 10),
+        })),
+      }));
+  });
+  const visibleAbsenceAlerts = await excludeHandledAbsenceAlerts(potentialAbsenceAlerts);
+  const absenceAlertsByClassId = new Map<string, ConsecutiveAbsenceAlert[]>();
+  for (const alert of visibleAbsenceAlerts) {
+    const classAlerts = absenceAlertsByClassId.get(alert.classId) ?? [];
+    classAlerts.push(alert);
+    absenceAlertsByClassId.set(alert.classId, classAlerts);
+  }
+  const classesWithAbsenceAlerts = classes.map((classroom) => ({
+    ...classroom,
+    consecutiveAbsenceAlerts: absenceAlertsByClassId.get(classroom.id) ?? [],
+  }));
   const hskCounts = hskLevels.map(({ hskLevel }) => ({
     hskLevel,
     count: classes.filter(({ course }) => course.hskLevel === hskLevel).length,
   }));
-  return { user, classes, hskCounts };
+  return { user, classes: classesWithAbsenceAlerts, hskCounts };
 }
 
 function getSafeRecordUrl(value: string | null) {
@@ -276,8 +328,9 @@ export default function AdminClassOverview() {
           && matchesSchedule;
       })
       .sort((left, right) => (
-        getTrackedAttendanceSessionCount(right.attendanceSessions)
-        - getTrackedAttendanceSessionCount(left.attendanceSessions)
+        Number(right.consecutiveAbsenceAlerts.length > 0) - Number(left.consecutiveAbsenceAlerts.length > 0)
+        || getTrackedAttendanceSessionCount(right.attendanceSessions)
+          - getTrackedAttendanceSessionCount(left.attendanceSessions)
       ));
   }, [classes, query, selectedHsk, selectedTeacher, selectedDays, startTime, endTime, hasInvalidTimeRange, startTimeMinutes, endTimeMinutes, dateFrom, dateTo, hasInvalidDateRange, rangeStart, rangeEnd]);
   const classPageCount = Math.max(1, Math.ceil(filteredClasses.length / classesPerPage));
@@ -582,13 +635,13 @@ export default function AdminClassOverview() {
               {pageClasses.map((classroom) => {
                 const trackedSessions = getTrackedAttendanceSessionCount(classroom.attendanceSessions);
                 return (
-                  <button
-                    key={classroom.id}
-                    type="button"
-                    onClick={() => setSelectedRecordClassId(classroom.id)}
-                    aria-label={`Xem chi tiết lớp ${classroom.name}`}
-                    className="flex w-full flex-wrap items-center justify-between gap-3 p-4 text-left hover:bg-muted/30 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:p-5"
-                  >
+                  <article key={classroom.id} className="p-4 sm:p-5">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedRecordClassId(classroom.id)}
+                      aria-label={`Xem chi tiết lớp ${classroom.name}`}
+                      className="flex w-full flex-wrap items-center justify-between gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    >
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="font-semibold">{classroom.name}</h3>
@@ -612,7 +665,16 @@ export default function AdminClassOverview() {
                           Chi tiết <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
                         </span>
                       </div>
-                  </button>
+                    </button>
+                    {classroom.consecutiveAbsenceAlerts.length > 0 && (
+                      <div className="mt-3">
+                        <ConsecutiveAbsenceNotice
+                          alerts={classroom.consecutiveAbsenceAlerts}
+                          dismissAction="/admin/attendance"
+                        />
+                      </div>
+                    )}
+                  </article>
                 );
               })}
             </div>

@@ -3408,22 +3408,6 @@ function AdminAttendanceDashboard() {
               {attendanceRate === null ? "—" : `${attendanceRate}%`}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => document.getElementById("class-attendance-alerts")?.scrollIntoView({ behavior: "smooth", block: "center" })}
-            disabled={!selectedClass?.consecutiveAbsenceAlerts.length}
-            className="group rounded-xl border border-border bg-card p-4 text-left transition hover:border-destructive/40 disabled:cursor-default"
-          >
-            <span className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-muted-foreground transition group-hover:text-destructive">Vắng 3 buổi liên tiếp</span>
-              <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${selectedClass?.consecutiveAbsenceAlerts.length ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground"}`}>
-                {selectedClass?.consecutiveAbsenceAlerts.length ? "Cảnh báo" : "Theo dõi"}
-              </span>
-            </span>
-            <p className={`mt-1 text-[22px] font-bold tabular-nums ${selectedClass?.consecutiveAbsenceAlerts.length ? "text-destructive" : "text-foreground"}`}>
-              {selectedClass?.consecutiveAbsenceAlerts.length ?? 0}
-            </p>
-          </button>
         </section>
 
         <section aria-label="Bộ lọc giáo viên và lớp học" className="rounded-xl border border-border bg-card p-4">

@@ -20,10 +20,12 @@ export function ConsecutiveAbsenceNotice({
   alerts,
   dashboard = false,
   onOpenLatestSession,
+  dismissAction,
 }: {
   alerts: DisplayAlert[];
   dashboard?: boolean;
   onOpenLatestSession?: (alert: DisplayAlert) => void;
+  dismissAction?: string;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const fetcher = useFetcher<{ intent: string; success: boolean; studentId?: string; error?: string }>();
@@ -148,7 +150,7 @@ export function ConsecutiveAbsenceNotice({
                       </p>
                       {actionError && <p role="alert" className="mt-1 text-sm text-destructive">{actionError}</p>}
                     </div>
-                    <fetcher.Form method="post">
+                    <fetcher.Form method="post" action={dismissAction}>
                       <input type="hidden" name="intent" value="dismiss-absence-alert" />
                       <input type="hidden" name="classId" value={alert.classId} />
                       <input type="hidden" name="studentId" value={alert.studentId} />
