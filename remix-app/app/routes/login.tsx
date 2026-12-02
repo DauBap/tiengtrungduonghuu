@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Form, Link, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
+import { Form, Link, redirect, redirectDocument, useActionData, useLoaderData, useNavigation } from "react-router";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
@@ -29,14 +29,32 @@ function logLoginFailure(diagnostic: LoginDiagnostic, error: unknown) {
   });
 }
 
+function getSafeReturnTo(value: unknown, request: Request): string | null {
+  if (
+    typeof value !== "string" ||
+    !value.startsWith("/") ||
+    value.startsWith("//") ||
+    value.includes("\\") ||
+    /[\u0000-\u001f\u007f]/.test(value)
+  ) {
+    return null;
+  }
+
+  const destination = new URL(value, request.url);
+  if (destination.origin !== new URL(request.url).origin) return null;
+  return `${destination.pathname}${destination.search}${destination.hash}`;
+}
+
 export async function loader({ request }: LoaderFunctionArgs) {
-  const sessionCheck = new URL(request.url).searchParams.get("sessionCheck");
+  const requestUrl = new URL(request.url);
+  const sessionCheck = requestUrl.searchParams.get("sessionCheck");
+  const returnTo = getSafeReturnTo(requestUrl.searchParams.get("returnTo"), request);
   try {
     const user = await getUserFromSession(request);
     if (user) {
       if (user.mustChangePassword) return redirect("/change-password");
       const dest = { admin: "/admin", teacher: "/teacher", student: "/student" };
-      return redirect(dest[user.role]);
+      return returnTo ? redirectDocument(returnTo) : redirect(dest[user.role]);
     }
 
     let learningStats: PublicLearningStats | null = null;
@@ -71,14 +89,15 @@ export async function loader({ request }: LoaderFunctionArgs) {
         diagnostic: { reference: sessionCheck, stage: "session-cookie" as const },
         learningStats,
         learningStatsUnavailable,
+        returnTo,
       };
     }
-    return { learningStats, learningStatsUnavailable };
+    return { learningStats, learningStatsUnavailable, returnTo };
   } catch (error) {
     if (error instanceof Response && error.status >= 300 && error.status < 400) throw error;
     const diagnostic = createLoginDiagnostic("session-check");
     logLoginFailure(diagnostic, error);
-    return { diagnostic };
+    return { diagnostic, returnTo };
   }
 }
 
@@ -86,6 +105,7 @@ export async function action({ request }: ActionFunctionArgs) {
   let stage: LoginFailureStage = "read-form";
   try {
     const formData = await request.formData();
+    const returnTo = getSafeReturnTo(formData.get("returnTo"), request);
     const identifier = String(formData.get("email") ?? "").toLowerCase().trim();
     const password = String(formData.get("password") ?? "");
 
@@ -130,16 +150,17 @@ export async function action({ request }: ActionFunctionArgs) {
       return { error: "Tài khoản của bạn hiện bị khóa, vui lòng liên hệ với Trung Tâm để được hỗ trợ" };
     }
 
-    const dest = { admin: "/admin", teacher: "/teacher", student: "/student" };
     const diagnostic = createLoginDiagnostic("session-cookie");
-    const redirectTo = `/login?sessionCheck=${encodeURIComponent(diagnostic.reference)}`;
+    const redirectUrl = new URL("/login", request.url);
+    redirectUrl.searchParams.set("sessionCheck", diagnostic.reference);
+    if (returnTo) redirectUrl.searchParams.set("returnTo", returnTo);
     stage = "create-session";
     console.info("[login] Session created; checking browser cookie round-trip", {
       reference: diagnostic.reference,
     });
     return await createUserSession(
       { id: user.id, email: user.email, name: user.name, role: user.role, mustChangePassword: user.mustChangePassword },
-      redirectTo
+      `${redirectUrl.pathname}${redirectUrl.search}`
     );
   } catch (error) {
     if (error instanceof Response && error.status >= 300 && error.status < 400) throw error;
@@ -235,6 +256,7 @@ export default function LoginPage() {
             </CardHeader>
             <CardContent>
               <Form id="login-form" method="post" noValidate className="space-y-4">
+                <input type="hidden" name="returnTo" value={loaderData?.returnTo ?? ""} />
                 {error && (
                   <div role="alert" className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
                     <p>{error}</p>

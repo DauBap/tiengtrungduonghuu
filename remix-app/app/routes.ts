@@ -8,8 +8,10 @@ export default [
   route("api/tts", "routes/api.tts.ts"),
   route("api/notifications", "routes/api.notifications.ts"),
   route("api/presence", "routes/api.presence.ts"),
+  route("api/phi-dao/vocabulary", "routes/api.phi-dao-vocabulary.ts"),
   route("api/student/review-count", "routes/api.student.review-count.ts"),
   route("api/student/shenbi-attempts", "routes/api.student.shenbi-attempts.ts"),
+  route("api/student/phi-dao-leaderboard", "routes/api.student.phi-dao-leaderboard.ts"),
   route("api/pronunciation-recordings/:assessmentId", "routes/api.pronunciation-recordings.$assessmentId.ts"),
   route("telegram/status", "routes/telegram.status.ts"),
   route("uploads/*", "routes/uploads.$.ts"),
@@ -108,6 +110,7 @@ export default [
   // Student
   route("student", "routes/student._index.tsx"),
   route("student/assessment-drafts", "routes/student.assessment-drafts.tsx"),
+  route("student/phi-dao", "routes/student.phi-dao.tsx"),
   route("student/shen-bi", "routes/student.shen-bi.tsx"),
   route("student/schedule", "routes/student.schedule.tsx"),
   route("student/classes/:classId/recordings", "routes/student.classes.$classId.recordings.tsx"),

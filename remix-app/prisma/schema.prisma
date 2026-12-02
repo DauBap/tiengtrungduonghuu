@@ -52,6 +52,7 @@ model User {
   translationSubmissions             TranslationSubmission[]      @relation("TranslationSubmissionStudent")
   shenbiAttempts                     ShenbiAttempt[]
   shenbiAssignments                  ShenbiAssignment[]
+  phiDaoHighScores                   PhiDaoHighScore[]
   attendanceRecords                  AttendanceRecord[]
   handledAttendanceAbsenceDismissals AttendanceAbsenceDismissal[] @relation("AttendanceAbsenceHandler")
   attendanceAbsenceDismissals        AttendanceAbsenceDismissal[] @relation("AttendanceAbsenceStudent")
@@ -843,6 +844,21 @@ model ShenbiAttempt {
   @@index([userId, hskLevel, mode, scopeKey, stageCompleted, stageNumber])
   @@index([userId, createdAt])
   @@index([assignmentId, createdAt])
+}
+
+model PhiDaoHighScore {
+  id         String   @id @default(cuid())
+  userId     String
+  hsk        String   @db.VarChar(8)
+  mode       String   @db.VarChar(8)
+  score      Int
+  cpm        Int      @default(0)
+  achievedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, hsk, mode])
+  @@index([mode, hsk, score, achievedAt])
 }
 
 model ShenbiAssignment {

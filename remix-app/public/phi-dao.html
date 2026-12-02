@@ -1,0 +1,3798 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>
+        if (new URLSearchParams(window.location.search).get("embedded") === "student") {
+            document.documentElement.dataset.embed = "student";
+        }
+    </script>
+    <title>Phi Đao | Luyện gõ Pinyin</title>
+    <link rel="stylesheet" href="/phi-dao.css">
+    <!-- Google Fonts: Noto Sans SC & Ma Shan Zheng (Thư pháp) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Ma+Shan+Zheng&family=Noto+Sans+SC:wght@500;700;900&family=Noto+Serif:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        :root {
+            --font-ui: "Be Vietnam Pro", Arial, sans-serif;
+            --font-display: "Noto Serif", Georgia, serif;
+            --font-cn: 'Noto Sans SC', sans-serif;
+            --font-calligraphy: 'Ma Shan Zheng', cursive;
+        }
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: var(--font-ui);
+            background-color: #050811;
+            color: #f8fafc;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .font-cn { font-family: var(--font-cn); }
+        .font-calligraphy { font-family: var(--font-calligraphy); }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); border-radius: 999px; }
+        ::-webkit-scrollbar-thumb { background: rgba(244, 114, 182, 0.5); border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(244, 114, 182, 0.8); }
+
+        /* Animations */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .animate-shake {
+            animation: shake 0.3s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 15px rgba(244, 114, 182, 0.4), inset 0 0 10px rgba(244, 114, 182, 0.2); }
+            50% { box-shadow: 0 0 28px rgba(244, 114, 182, 0.8), inset 0 0 16px rgba(244, 114, 182, 0.4); }
+        }
+        .glow-pink { animation: pulseGlow 2.5s infinite; }
+
+        .glass-panel {
+            background: rgba(13, 19, 38, 0.82);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+        }
+
+        /* Virtual Keyboard Key */
+        .v-key {
+            transition: transform 0.06s, background-color 0.1s;
+            touch-action: manipulation;
+        }
+        .v-key:active {
+            transform: scale(0.92);
+            background-color: #ec4899 !important;
+            color: white !important;
+        }
+    </style>
+    <style>
+        :root {
+            color-scheme: dark;
+            --arena-ink: #080d19;
+            --arena-slate: #18243b;
+            --arena-crimson: #9d2533;
+            --arena-gold: #e7b85c;
+            --arena-paper: #edf0f5;
+            --arena-muted: #aab4c4;
+        }
+
+        select option {
+            background-color: var(--arena-slate);
+            color: var(--arena-paper);
+        }
+
+        select option:checked {
+            background-color: #4b1f2c;
+            color: #fff4dc;
+        }
+
+        select option:disabled {
+            color: #78849a;
+        }
+
+        html,
+        body {
+            width: 100%;
+            min-width: 320px;
+            height: 100%;
+            overflow: hidden;
+            background: var(--arena-ink);
+            color: var(--arena-paper);
+            accent-color: var(--arena-gold);
+            caret-color: var(--arena-gold);
+            font-family: var(--font-ui);
+        }
+
+        body {
+            height: 100dvh;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        #app-container * {
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        #app-container :is(button, .v-key) {
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        ::selection {
+            color: #fff8e7;
+            background: #9d2533;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #0b1220;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            border: 2px solid #0b1220;
+            border-radius: 8px;
+            background: #776241;
+        }
+
+        #app-container {
+            width: 100%;
+            max-width: 1600px;
+            height: 100dvh;
+            max-height: none;
+            border: 0;
+            background: var(--arena-ink);
+            box-shadow: none;
+            isolation: isolate;
+        }
+
+        #gameCanvas {
+            opacity: .78;
+        }
+
+        #lobbyScreen {
+            display: grid;
+            grid-template-rows: auto auto auto minmax(clamp(200px, 26vh, 260px), 1fr);
+            gap: clamp(10px, 1.5vh, 16px);
+            height: 100%;
+            padding: clamp(16px, 3.1vh, 32px) clamp(18px, 5vw, 72px);
+            overflow-y: auto;
+            scrollbar-color: #776241 #0b1220;
+        }
+
+        #lobbyScreen.hidden {
+            display: none;
+        }
+
+        #lobbyScreen > header {
+            gap: 12px;
+            padding-bottom: 14px;
+            border-color: #ffffff20;
+        }
+
+        #lobbyScreen > header > div:first-child > div:first-child {
+            border-radius: 9px;
+            background: linear-gradient(145deg, #9d2533, #561b2b);
+            box-shadow: 0 7px 20px #0008;
+        }
+
+        #lobbyScreen > header h1 {
+            background: none;
+            color: #f0d99f;
+            font-family: var(--font-display);
+            font-size: clamp(16px, 1.65vw, 23px);
+            letter-spacing: .04em;
+        }
+
+        #lobbyScreen > header p {
+            color: #b6c0d0;
+        }
+
+        #lobbyScreen > header > div:last-child {
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
+        #lobbyScreen > header button,
+        #lobbyScreen > header input {
+            min-height: 38px;
+            border-color: #d7b87840;
+            border-radius: 6px;
+        }
+
+        #lobbyScreen > header button {
+            background: #111a2b;
+            color: #e4d7b8;
+            box-shadow: none;
+        }
+
+        #lobbyScreen > header button:hover {
+            border-color: #d7b878;
+            background: #202b3d;
+        }
+
+        .lobby-intro {
+            text-align: center;
+        }
+
+        .lobby-intro h2 {
+            margin: 0;
+            color: #f0d99f;
+            font-family: var(--font-display);
+            font-size: clamp(27px, 3vw, 40px);
+            font-weight: 400;
+            line-height: 1.12;
+        }
+
+        .lobby-intro p {
+            margin: 7px 0 0;
+            color: #b6c0d0;
+            font-size: 13px;
+        }
+
+        .lobby-arena {
+            position: relative;
+            display: flex;
+            min-height: clamp(200px, 26vh, 260px);
+            max-width: 1120px;
+            width: 100%;
+            align-items: center;
+            justify-content: center;
+            justify-self: center;
+            overflow: hidden;
+            border: 1px solid #c3a26775;
+            border-radius: 12px;
+            background:
+                radial-gradient(ellipse at 68% 32%, #d4b67426, transparent 30%),
+                linear-gradient(180deg, #101a2b25, #080d19a8);
+            box-shadow: 0 16px 42px #0008;
+        }
+
+        .lobby-arena::before,
+        .lobby-arena::after {
+            position: absolute;
+            right: 7%;
+            left: 7%;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, #d7b87862, transparent);
+            content: "";
+            pointer-events: none;
+        }
+
+        .lobby-arena::before {
+            bottom: 23%;
+        }
+
+        .lobby-arena::after {
+            bottom: 18%;
+            opacity: .45;
+        }
+
+        .arena-status {
+            position: absolute;
+            top: 16px;
+            right: 18px;
+            left: 18px;
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            color: #dfc88f;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: .18em;
+            text-transform: uppercase;
+        }
+
+        .arena-target {
+            position: relative;
+            z-index: 1;
+            display: grid;
+            min-width: 146px;
+            justify-items: center;
+            padding: 12px 23px 10px;
+            border: 1px solid #d7b8788c;
+            border-radius: 8px;
+            background: #0b1220d9;
+            box-shadow: 0 8px 26px #0009;
+        }
+
+        .arena-target-hanzi {
+            color: #f0d99f;
+            font-family: "Noto Sans SC", "Microsoft YaHei", serif;
+            font-size: clamp(42px, 5vw, 62px);
+            font-weight: 700;
+            line-height: 1.1;
+        }
+
+        .arena-target-hint {
+            margin-top: 5px;
+            color: #c3ccda;
+            font-size: 11px;
+        }
+
+        .arena-instruction {
+            grid-column: 2;
+            justify-self: center;
+            color: #d2d7df;
+            font-size: 12px;
+            letter-spacing: .02em;
+            text-align: center;
+        }
+
+        .arena-actions {
+            position: absolute;
+            right: 16px;
+            bottom: 12px;
+            left: 16px;
+            z-index: 2;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+            align-items: center;
+            gap: 14px;
+        }
+
+        #startGameBtn {
+            grid-column: 3;
+            justify-self: end;
+        }
+
+        #lobbyConfigGrid {
+            display: grid;
+            grid-template-areas:
+                "mode hsk difficulty difficulty"
+                "display display scope scope"
+                "alert alert alert alert"
+                "stats stats stats stats";
+            grid-template-columns: minmax(220px, 1fr) minmax(240px, 1.1fr) minmax(170px, .8fr) minmax(170px, .8fr);
+            gap: 10px 16px;
+            max-width: 1120px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 0;
+        }
+
+        #lobbyConfigGrid > div:first-child,
+        #lobbyConfigGrid > div:last-child {
+            display: contents;
+        }
+
+        #lobbyConfigGrid > div:first-child > div:nth-child(1) {
+            grid-area: mode;
+        }
+
+        #lobbyConfigGrid > div:first-child > div:nth-child(2) {
+            grid-area: hsk;
+        }
+
+        #lobbyConfigGrid > div:first-child > div:nth-child(3) {
+            grid-area: difficulty;
+        }
+
+        #lobbyConfigGrid > div:first-child > div:nth-child(4) {
+            grid-area: display;
+        }
+
+        #lobbyConfigGrid > div:last-child > div:nth-child(1) {
+            grid-area: scope;
+        }
+
+        #lobbyConfigGrid > div:last-child > div:nth-child(2) {
+            grid-area: alert;
+        }
+
+        #lobbyConfigGrid > div:last-child > div:nth-child(3) {
+            grid-area: stats;
+        }
+
+        #lobbyConfigGrid .glass-panel {
+            min-width: 0;
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            background: transparent;
+            box-shadow: none;
+        }
+
+        #lobbyConfigGrid > div:first-child > div:nth-child(4),
+        #lobbyConfigGrid > div:last-child > div:nth-child(1) {
+            padding-top: 9px;
+            border-top: 1px solid #ffffff24;
+            background: transparent;
+        }
+
+        #hskDataBadge {
+            color: #e7b85c !important;
+        }
+
+        #hskDataBadge[data-state="ready"] {
+            color: #34d399 !important;
+        }
+
+        #hskDataBadge[data-state="empty"],
+        #hskDataBadge[data-state="error"] {
+            color: #fb7185 !important;
+        }
+
+        #hskButtons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+
+        #hskButtons button,
+        #lobbyConfigGrid button,
+        #lobbyConfigGrid select {
+            min-height: 34px;
+            border-radius: 5px;
+        }
+
+        #hskButtons button {
+            min-width: 50px;
+            padding: 6px 8px;
+            border-color: #ffffff18;
+            background: #111a2b;
+            color: #d2d8e1;
+            box-shadow: none;
+            font-size: 11px;
+            letter-spacing: -.03em;
+            white-space: nowrap;
+        }
+
+        #hskButtons button:disabled,
+        #lessonScopeContainer button:disabled {
+            color: #778194;
+            cursor: not-allowed;
+            opacity: .48;
+        }
+
+        #hskButtons button:disabled:hover,
+        #lessonScopeContainer button:disabled:hover {
+            background: #111a2b;
+        }
+
+        #hskButtons button:last-child {
+            font-size: 11px;
+            letter-spacing: -.05em;
+        }
+
+        #hskButtons button[class*="bg-gradient"] {
+            border-color: #d7b878;
+            background: #482631;
+            color: #fff4dc;
+        }
+
+        #lobbyConfigGrid .text-pink-300,
+        #lobbyConfigGrid .text-cyan-300,
+        #lobbyConfigGrid .text-emerald-300,
+        #lobbyConfigGrid .text-purple-300 {
+            color: #dfc88f;
+        }
+
+        #lobbyConfigGrid [class~="bg-slate-950/60"],
+        #lobbyConfigGrid [class~="bg-slate-900/80"],
+        #lobbyConfigGrid [class~="bg-slate-900/70"],
+        #lobbyConfigGrid .bg-slate-800 {
+            background-color: #101827;
+        }
+
+        #lobbyConfigGrid .border-slate-800,
+        #lobbyConfigGrid .border-slate-700,
+        #lobbyConfigGrid .border-slate-600 {
+            border-color: #ffffff18;
+        }
+
+        #lobbyConfigGrid .text-slate-400 {
+            color: #aab4c4;
+        }
+
+        #lobbyConfigGrid .scope-tab,
+        #lobbyConfigGrid #modeBtn-stage,
+        #lobbyConfigGrid #modeBtn-time60,
+        #lobbyConfigGrid [id^="diffBtn-"],
+        #lobbyConfigGrid [id^="dispBtn-"] {
+            border-radius: 5px;
+            box-shadow: none;
+        }
+
+        #lobbyConfigGrid .scope-tab {
+            border: 1px solid #ffffff14;
+            background: #101827;
+            color: #aab4c4;
+        }
+
+        #lobbyConfigGrid .scope-tab.bg-amber-500 {
+            border-color: #d7b878;
+            background: #482631;
+            color: #fff4dc;
+        }
+
+        #lessonScopeContainer [class~="bg-pink-600/90"] {
+            border-color: #d7b878;
+            background: #482631;
+            color: #fff4dc;
+        }
+
+        #lobbyConfigGrid #modeBtn-stage,
+        #lobbyConfigGrid #modeBtn-time60 {
+            min-height: 38px;
+            padding: 8px 10px;
+            align-items: center;
+            flex-direction: row;
+        }
+
+        #lobbyConfigGrid #modeBtn-stage span:last-child,
+        #lobbyConfigGrid #modeBtn-time60 span:last-child,
+        #lobbyConfigGrid #modeBtn-stage i,
+        #lobbyConfigGrid #modeBtn-time60 i {
+            display: none;
+        }
+
+        #lobbyConfigGrid #modeBtn-stage.border-pink-400,
+        #lobbyConfigGrid #modeBtn-time60.border-pink-400,
+        #lobbyConfigGrid [id^="diffBtn-"].border-emerald-400,
+        #lobbyConfigGrid [id^="dispBtn-"].border-purple-400 {
+            border-color: #d7b878;
+            background: #482631;
+            color: #fff4dc;
+        }
+
+        #lobbyConfigGrid [id^="diffBtn-"],
+        #lobbyConfigGrid [id^="dispBtn-"] {
+            background: #101827;
+            color: #c3ccda;
+        }
+
+        #stageSelectorBox,
+        #time60OptionBox {
+            min-height: 34px;
+            margin-top: 6px;
+            padding: 4px 8px;
+            border: 1px solid #ffffff20;
+            border-radius: 5px;
+            background: #0d1421;
+        }
+
+        #stageSelectorBox > span {
+            flex: 0 0 auto;
+            white-space: nowrap;
+        }
+
+        #stageSelectorBox select {
+            flex: 1;
+            min-width: 0;
+        }
+
+        #time60OptionBox.hidden {
+            display: none;
+        }
+
+        #startGameBtn {
+            flex: 0 0 auto;
+            width: auto;
+            min-width: 180px;
+            min-height: 42px;
+            padding: 8px 18px;
+            border: 1px solid #e7c77f;
+            border-radius: 6px;
+            background: linear-gradient(110deg, #8f2632, #6f1e2b);
+            box-shadow: 0 8px 20px #0008;
+            color: #fff4dc;
+            font-size: 13px;
+            letter-spacing: .13em;
+            animation: none;
+        }
+
+        #startGameBtn:hover:not(:disabled) {
+            border-color: #f0d99f;
+            background: linear-gradient(110deg, #a92d3b, #812231);
+        }
+
+        #startGameBtn:disabled {
+            border-color: #ffffff20;
+            background: #33313a;
+            color: #9ba2ad;
+            box-shadow: none;
+        }
+
+        #lobbyConfigGrid > div:last-child > div:nth-child(3) {
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 18px;
+            color: #b8c2d2;
+            font-size: 11px;
+        }
+
+        #lobbyConfigGrid > div:last-child > div:nth-child(3) > div {
+            display: flex;
+            align-items: baseline;
+            gap: 4px;
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            background: transparent;
+            text-align: left;
+        }
+
+        #lobbyConfigGrid > div:last-child > div:nth-child(3) > div > div:first-child {
+            color: #aab4c4;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        #lobbyConfigGrid > div:last-child > div:nth-child(3) > div > div:last-child {
+            color: #e7b85c;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .glass-panel {
+            border-color: #c3a26755;
+            border-radius: 10px;
+            background: #0e1625;
+            box-shadow: 0 14px 36px #0008;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+        }
+
+        .glow-pink {
+            animation: none;
+        }
+
+        .text-pink-300,
+        .text-pink-400,
+        .text-rose-300,
+        .text-rose-400,
+        .text-indigo-300,
+        .text-indigo-400,
+        .text-cyan-300,
+        .text-purple-300 {
+            color: #dfc88f;
+        }
+
+        .bg-pink-600,
+        .bg-rose-600,
+        .bg-indigo-600 {
+            background-color: #8f2632;
+        }
+
+        :is(button, input, select, textarea, a):focus-visible {
+            outline: 2px solid #e7b85c;
+            outline-offset: 3px;
+        }
+
+        button {
+            touch-action: manipulation;
+        }
+
+        @media (max-width: 900px) {
+            #lobbyScreen {
+                grid-template-rows: auto auto auto minmax(240px, 1fr);
+                gap: 12px;
+                padding: 16px clamp(14px, 4vw, 26px);
+            }
+
+            #lobbyConfigGrid {
+                grid-template-areas:
+                    "mode hsk"
+                    "difficulty difficulty"
+                    "display display"
+                    "scope scope"
+                    "alert alert"
+                    "stats stats";
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+                gap: 10px 14px;
+            }
+
+            #lobbyConfigGrid > div:first-child > div:nth-child(4),
+            #lobbyConfigGrid > div:last-child > div:nth-child(1) {
+                padding-top: 10px;
+            }
+
+            #lobbyConfigGrid > div:last-child > div:nth-child(3) {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 8px;
+            }
+        }
+
+        @media (max-width: 520px) {
+            #lobbyScreen {
+                grid-template-rows: auto auto auto minmax(210px, 34vh);
+                gap: 10px;
+                padding: 12px;
+            }
+
+            #lobbyScreen > header {
+                align-items: flex-start;
+            }
+
+            #lobbyScreen > header > div:first-child > div:first-child {
+                display: none;
+            }
+
+            #lobbyScreen > header > div:last-child {
+                width: 100%;
+                justify-content: flex-start;
+            }
+
+            #lobbyScreen > header > div:last-child > div:first-child {
+                flex: 1 1 100%;
+            }
+
+            #lobbyScreen > header > div:last-child input {
+                width: 100%;
+            }
+
+            #lobbyScreen > header button {
+                min-height: 34px;
+                padding: 6px 9px;
+            }
+
+            .lobby-intro h2 {
+                font-size: 29px;
+            }
+
+            .lobby-intro p {
+                font-size: 12px;
+            }
+
+            .lobby-arena {
+                min-height: 210px;
+            }
+
+            .arena-status {
+                top: 11px;
+                right: 11px;
+                left: 11px;
+                font-size: 11px;
+            }
+
+            .arena-target {
+                min-width: 116px;
+                padding: 9px 16px 8px;
+            }
+
+            .arena-target-hanzi {
+                font-size: 42px;
+            }
+
+            .arena-actions {
+                display: flex;
+                right: 12px;
+                bottom: 10px;
+                left: 12px;
+                flex-direction: column;
+                gap: 5px;
+            }
+
+            .arena-instruction {
+                flex: 0 0 auto;
+                width: 100%;
+                font-size: 11px;
+            }
+
+            #startGameBtn {
+                width: 100%;
+                min-height: 42px;
+            }
+
+            #lobbyConfigGrid {
+                grid-template-areas:
+                    "mode mode"
+                    "hsk hsk"
+                    "difficulty difficulty"
+                    "display display"
+                    "scope scope"
+                    "alert alert"
+                    "stats stats";
+            }
+
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            #startGameBtn,
+            .glow-pink {
+                animation: none;
+            }
+        }
+
+        #app-container {
+            max-width: none;
+        }
+
+        #lobbyConfigGrid,
+        .lobby-arena {
+            max-width: none;
+        }
+
+        @media (min-width: 1100px) {
+            #lobbyScreen {
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+                grid-template-rows: auto auto minmax(min-content, 1fr);
+                align-content: stretch;
+            }
+
+            #lobbyScreen > header,
+            .lobby-intro {
+                grid-column: 1 / -1;
+            }
+
+            #lobbyConfigGrid {
+                grid-column: 1;
+                grid-row: 3;
+                align-content: start;
+                grid-template-areas:
+                    "mode hsk"
+                    "difficulty difficulty"
+                    "display display"
+                    "scope scope"
+                    "alert alert"
+                    "stats stats";
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 14px 18px;
+                margin: 0;
+            }
+
+            .lobby-arena {
+                grid-column: 2;
+                grid-row: 3;
+                min-height: 360px;
+                height: 100%;
+                align-self: stretch;
+            }
+
+            #lobbyConfigGrid #modeBtn-stage div > span:first-child,
+            #lobbyConfigGrid #modeBtn-time60 div > span:first-child {
+                font-size: 12px;
+                white-space: nowrap;
+            }
+
+            .arena-actions {
+                display: flex;
+                align-items: center;
+                flex-direction: column;
+                gap: 8px;
+            }
+
+            .arena-instruction {
+                flex: 0 0 auto;
+                width: 100%;
+            }
+
+            #startGameBtn {
+                min-width: 170px;
+                min-height: 40px;
+                align-self: flex-end;
+            }
+        }
+
+        @media (min-width: 1024px) {
+            html[data-embed="student"] #lobbyScreen > header {
+                padding-right: 56px;
+            }
+
+            html[data-embed="student"] #gameHud > div:first-child > div:last-child {
+                padding-top: 56px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Main 16:9 Adaptive Container -->
+    <div id="app-container" class="relative w-full h-full max-w-[177.78vh] max-h-[56.25vw] sm:max-w-full sm:max-h-full lg:max-w-[1600px] lg:max-h-[900px] bg-[#070b19] overflow-hidden shadow-2xl border border-slate-800/80 flex flex-col">
+
+        <!-- Background & Game Canvas (Always active for ambient beauty in Lobby too) -->
+        <canvas id="gameCanvas" class="absolute inset-0 w-full h-full block z-0"></canvas>
+
+        <!-- ========================================================= -->
+        <!-- 1. LOBBY SCREEN (MÀN HÌNH TRƯỚC KHI CHƠI)                 -->
+        <!-- ========================================================= -->
+        <div id="lobbyScreen" class="relative z-10 w-full h-full flex flex-col justify-between p-3 sm:p-5 md:p-6 overflow-y-auto">
+
+            <!-- Header Bar -->
+            <header class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-rose-500 to-amber-500 flex items-center justify-center shadow-lg shadow-rose-500/30 border border-white/20">
+                        <i class="fa-solid fa-khanda text-white text-xl sm:text-2xl -rotate-45"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-base sm:text-xl md:text-2xl font-extrabold tracking-tight text-amber-100">
+                                PHI ĐAO
+                            </h1>
+                        </div>
+                        <p class="text-xs text-slate-400">Luyện phản xạ nhận diện chữ Hán & gõ Pinyin chuẩn tốc độ cao</p>
+                    </div>
+                </div>
+
+                <!-- Top Quick Actions -->
+                <div class="flex items-center gap-2">
+                    <button onclick="UI.openModal('wardrobeModal')" class="px-3 py-2 rounded-xl bg-indigo-600/80 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition border border-indigo-400/30 shadow-md">
+                        <i class="fa-solid fa-hat-wizard"></i>
+                        <span class="hidden sm:inline">Tủ đồ</span>
+                    </button>
+                    <button onclick="UI.openModal('leaderboardModal')" class="px-3 py-2 rounded-xl bg-amber-600/80 hover:bg-amber-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition border border-amber-400/30 shadow-md">
+                        <i class="fa-solid fa-trophy"></i>
+                        <span class="hidden sm:inline">Xếp hạng</span>
+                    </button>
+                    <button onclick="UI.openModal('guideModal')" class="w-9 h-9 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-pink-300 flex items-center justify-center transition border border-slate-600/50" title="Hướng dẫn chơi">
+                        <i class="fa-solid fa-circle-question"></i>
+                    </button>
+                </div>
+            </header>
+
+            <section class="lobby-intro">
+                <h2>Võ đài của kiếm khách</h2>
+                <p>Chọn một chặng đường. Mỗi chữ Hán là một đường phi đao.</p>
+            </section>
+
+            <!-- Main Configuration Grid -->
+            <div id="lobbyConfigGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 my-auto py-2">
+                <div class="lg:col-span-7 glass-panel rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-3">
+                    <!-- 1. Game Mode -->
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-cyan-300 flex items-center gap-1.5 mb-2">
+                            <i class="fa-solid fa-gamepad"></i> Chế độ chơi
+                        </span>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="Lobby.setGameMode('stage')" id="modeBtn-stage" class="p-2.5 rounded-xl border text-left transition flex flex-col justify-between">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-bold text-xs sm:text-sm">Vượt ải</span>
+                                    <i class="fa-solid fa-flag-checkered text-pink-400"></i>
+                                </div>
+                                <span class="text-[11px] text-slate-400 mt-0.5">20 từ/chặng, mở khóa dần</span>
+                            </button>
+                            <button onclick="Lobby.setGameMode('time60')" id="modeBtn-time60" class="p-2.5 rounded-xl border text-left transition flex flex-col justify-between">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-bold text-xs sm:text-sm">Thử thách 60s</span>
+                                    <i class="fa-solid fa-stopwatch text-amber-400"></i>
+                                </div>
+                                <span class="text-[11px] text-slate-400 mt-0.5">Đua tốc độ & tính CPM</span>
+                            </button>
+                        </div>
+
+                        <div id="stageSelectorBox" class="mt-2 bg-slate-950/60 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                            <span class="text-xs text-slate-300 font-medium">Bắt đầu:</span>
+                            <select id="stageSelect" onchange="Lobby.selectStage(this.value)" class="bg-slate-800 text-white text-xs font-bold rounded-lg px-2.5 py-1.5 border border-slate-600 focus:outline-none">
+                                <!-- Rendered by JS -->
+                            </select>
+                        </div>
+
+                        <div id="time60OptionBox" class="hidden mt-2 bg-slate-950/60 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                            <span class="text-xs text-slate-300">Khi hết 3 tim trong 60s:</span>
+                            <select id="time60HeartRule" class="bg-slate-800 text-white text-xs font-semibold rounded-lg px-2 py-1 border border-slate-600 focus:outline-none">
+                                <option value="continue">Tiếp tục chơi (-10đ/từ lỡ)</option>
+                                <option value="end">Kết thúc trận ngay</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- 2. HSK Level -->
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-pink-300 flex items-center gap-1.5">
+                                <i class="fa-solid fa-layer-group"></i> Cấp độ HSK
+                            </span>
+                            <span id="hskDataBadge" class="text-[11px] font-medium" data-state="loading" role="status" aria-live="polite">Đang tải...</span>
+                        </div>
+                        <div id="hskButtons" class="flex flex-wrap gap-1.5 sm:gap-2">
+                            <!-- Rendered by JS -->
+                        </div>
+                    </div>
+
+                    <!-- 3. Difficulty -->
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5 mb-1.5">
+                            <i class="fa-solid fa-gauge-high"></i> Độ khó
+                        </span>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button onclick="Lobby.setDifficulty('easy')" id="diffBtn-easy" class="py-2 px-2 rounded-xl border text-xs font-bold transition text-center">Dễ</button>
+                            <button onclick="Lobby.setDifficulty('medium')" id="diffBtn-medium" class="py-2 px-2 rounded-xl border text-xs font-bold transition text-center">Vừa</button>
+                            <button onclick="Lobby.setDifficulty('hard')" id="diffBtn-hard" class="py-2 px-2 rounded-xl border text-xs font-bold transition text-center">Khó</button>
+                        </div>
+                    </div>
+
+                    <!-- 4. Display Format -->
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-purple-300 flex items-center gap-1.5 mb-1.5">
+                            <i class="fa-solid fa-eye"></i> Kiểu hiển thị mục tiêu
+                        </span>
+                        <div class="grid grid-cols-4 gap-1.5">
+                            <button onclick="Lobby.setDisplayType('han_pin')" id="dispBtn-han_pin" class="py-2 px-1 rounded-xl border text-center transition">
+                                <div class="font-cn font-bold text-xs sm:text-sm">汉 + pīn</div>
+                                <div class="text-[11px] text-slate-200">Hán & Pinyin</div>
+                            </button>
+                            <button onclick="Lobby.setDisplayType('han')" id="dispBtn-han" class="py-2 px-1 rounded-xl border text-center transition">
+                                <div class="font-cn font-bold text-xs sm:text-sm">汉</div>
+                                <div class="text-[11px] text-slate-200">Chỉ chữ Hán</div>
+                            </button>
+                            <button onclick="Lobby.setDisplayType('pin')" id="dispBtn-pin" class="py-2 px-1 rounded-xl border text-center transition">
+                                <div class="font-bold text-xs sm:text-sm">pīn</div>
+                                <div class="text-[11px] text-slate-200">Chỉ Pinyin</div>
+                            </button>
+                            <button onclick="Lobby.setDisplayType('meaning')" id="dispBtn-meaning" class="py-2 px-1 rounded-xl border text-center transition">
+                                <div class="font-bold text-xs sm:text-sm">Nghĩa</div>
+                                <div class="text-[11px] text-slate-200">Nhớ từ vựng</div>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-5 glass-panel rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-3">
+                    <!-- 5. Lesson Scope Selector -->
+                    <div class="bg-slate-950/60 rounded-xl p-3 border border-slate-800">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                                <i class="fa-solid fa-book-open"></i> Phạm vi bài học
+                            </span>
+                            <div class="flex flex-wrap gap-1">
+                                <button onclick="Lobby.setScopeMode('all')" id="scopeBtn-all" class="scope-tab px-2.5 py-1 rounded-lg text-xs font-semibold transition">Toàn bộ HSK</button>
+                                <button onclick="Lobby.setScopeMode('multi')" id="scopeBtn-multi" class="scope-tab px-2.5 py-1 rounded-lg text-xs font-semibold transition">Chọn bài lẻ</button>
+                                <button onclick="Lobby.setScopeMode('range')" id="scopeBtn-range" class="scope-tab px-2.5 py-1 rounded-lg text-xs font-semibold transition">Khoảng bài</button>
+                            </div>
+                        </div>
+
+                        <div id="lessonScopeContainer" class="min-h-[68px] flex flex-col justify-center">
+                            <!-- Rendered by JS -->
+                        </div>
+                    </div>
+
+                    <div id="emptyDataAlert" class="hidden bg-rose-950/80 border border-rose-500/50 rounded-xl p-3 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5 text-rose-200 text-xs sm:text-sm">
+                            <i class="fa-solid fa-triangle-exclamation text-rose-400 text-lg"></i>
+                            <span>Phạm vi này chưa có từ vựng. CSV nhập thêm chỉ được lưu trên trình duyệt này.</span>
+                        </div>
+                        <button onclick="UI.openModal('adminModal')" class="shrink-0 px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-lg transition">
+                            + Nhập CSV
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-2 text-center">
+                            <div class="text-sm text-slate-300">Tổng từ vựng</div>
+                            <div id="statTotalWords" class="text-base sm:text-lg font-extrabold text-white">0</div>
+                        </div>
+                        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-2 text-center">
+                            <div class="text-sm text-slate-300">Tổng số chặng</div>
+                            <div id="statTotalStages" class="text-base sm:text-lg font-extrabold text-pink-400">0</div>
+                        </div>
+                        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-2 text-center">
+                            <div class="text-sm text-slate-300">Kỷ lục điểm</div>
+                            <div id="statHighScore" class="text-base sm:text-lg font-extrabold text-amber-400">0</div>
+                        </div>
+                        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-2 text-center">
+                            <div class="text-sm text-slate-300">Kỷ lục CPM</div>
+                            <div id="statBestCpm" class="text-base sm:text-lg font-extrabold text-emerald-400">0</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <section class="lobby-arena" aria-label="Bản xem trước màn đấu">
+                <div class="arena-status">
+                    <span>XEM TRƯỚC MÀN ĐẤU</span>
+                    <span id="lobbyHskLabel">HSK 1</span>
+                </div>
+                <div class="arena-target">
+                    <span id="lobbyTargetHanzi" class="arena-target-hanzi font-cn">你好</span>
+                    <span id="lobbyTargetHint" class="arena-target-hint">nǐ hǎo · xin chào</span>
+                </div>
+                <div class="arena-actions">
+                    <div class="arena-instruction">Bản xem trước · Nhấn VÀO TRẬN để bắt đầu luyện gõ</div>
+                    <button id="startGameBtn" onclick="Game.startFromLobby()" class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-600 via-pink-600 to-amber-500 hover:from-rose-500 hover:to-amber-400 text-white font-extrabold text-sm tracking-wide shadow-xl shadow-rose-600/30 border border-white/25 transition transform active:scale-[0.98] flex items-center justify-center gap-2.5 glow-pink">
+                        <i class="fa-solid fa-khanda -rotate-45"></i>
+                        <span>VÀO TRẬN</span>
+                    </button>
+                </div>
+            </section>
+
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- 2. IN-GAME HUD & INPUT OVERLAY (GIAO DIỆN TRONG TRẬN)      -->
+        <!-- ========================================================= -->
+        <div id="gameHud" class="hidden absolute inset-0 z-10 pointer-events-none flex flex-col justify-between p-3 sm:p-5">
+
+            <!-- Top Info Bar -->
+            <div class="flex items-start justify-between gap-2 pointer-events-auto">
+
+                <!-- Top Left: Trophy, Score, Stage / Timer, Progress -->
+                <div class="glass-panel rounded-2xl px-3.5 py-2 sm:px-4 sm:py-2.5 flex flex-col gap-1.5 min-w-[175px] sm:min-w-[230px]">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-2">
+                            <i class="fa-solid fa-trophy text-amber-400 text-base sm:text-lg"></i>
+                            <span id="hudScore" class="text-lg sm:text-2xl font-black text-white tracking-tight">0</span>
+                        </div>
+                        <div id="hudComboBadge" class="hidden px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-rose-500 text-white text-[11px] font-extrabold shadow">
+                            Combo x2
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between text-xs text-slate-300 font-semibold">
+                        <span id="hudStageOrTimer">Chặng 1/1</span>
+                        <span id="hudProgressText" class="text-pink-300">0/20</span>
+                    </div>
+                    <!-- Progress Bar -->
+                    <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="hudProgressBar" class="h-full bg-gradient-to-r from-pink-500 to-amber-400 transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Top Center: Prefix Ambiguity Hint (Hidden by default) -->
+                <div id="prefixHintBanner" class="hidden glass-panel border-amber-400/60 bg-amber-950/85 rounded-xl px-3.5 py-2 text-center shadow-lg">
+                    <div class="text-xs sm:text-sm font-bold text-amber-200">
+                        Khớp từ ngắn! Nhấn <kbd class="px-1.5 py-0.5 bg-amber-500 text-slate-950 rounded font-black text-xs">SPACE</kbd> hoặc <kbd class="px-1.5 py-0.5 bg-amber-500 text-slate-950 rounded font-black text-xs">ENTER</kbd> để bắn ngay, hoặc gõ tiếp!
+                    </div>
+                </div>
+
+                <!-- Top Right: Hearts & Control Buttons -->
+                <div class="flex flex-col items-end gap-2">
+                    <div class="flex items-center gap-2">
+                        <!-- 3 Hearts -->
+                        <div id="hudHearts" class="glass-panel rounded-2xl px-3 py-2 flex items-center gap-1.5">
+                            <i class="fa-solid fa-heart text-rose-500 text-base sm:text-lg transition-all duration-300"></i>
+                            <i class="fa-solid fa-heart text-rose-500 text-base sm:text-lg transition-all duration-300"></i>
+                            <i class="fa-solid fa-heart text-rose-500 text-base sm:text-lg transition-all duration-300"></i>
+                        </div>
+
+                        <!-- Sound Toggle -->
+                        <button onclick="AudioEngine.toggleMute()" id="btnSoundToggle" class="glass-panel w-10 h-10 rounded-xl flex items-center justify-center text-white hover:bg-slate-800 transition" title="Bật/Tắt âm thanh">
+                            <i class="fa-solid fa-volume-high text-emerald-400"></i>
+                        </button>
+
+                        <!-- Virtual Keyboard Toggle -->
+                        <button onclick="VirtualKeyboard.toggle()" id="btnVkbToggle" class="glass-panel w-10 h-10 rounded-xl flex items-center justify-center text-white hover:bg-slate-800 transition" title="Bật/Tắt bàn phím ảo">
+                            <i class="fa-solid fa-keyboard text-pink-300"></i>
+                        </button>
+
+                        <!-- Pause Button -->
+                        <button onclick="Game.togglePause()" class="glass-panel w-10 h-10 rounded-xl flex items-center justify-center text-white hover:bg-slate-800 transition" title="Tạm dừng">
+                            <i class="fa-solid fa-pause text-amber-300"></i>
+                        </button>
+                    </div>
+                    <div class="text-[11px] font-semibold text-slate-300 bg-slate-950/60 px-2.5 py-0.5 rounded-full border border-white/10">
+                        <span id="hudLevelBadge">HSK1</span> • <span id="hudDiffBadge">Vừa</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Area: Pinyin Input Box & Virtual Keyboard -->
+            <div class="flex flex-col items-center gap-2 pointer-events-auto w-full">
+
+                <!-- Pinyin Input Pill -->
+                <div id="inputWrapper" class="relative w-full max-w-md flex items-center">
+                    <div class="absolute left-3.5 text-pink-400">
+                        <i class="fa-solid fa-feather-pointed"></i>
+                    </div>
+                    <input id="pinyinInput" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                        placeholder="Gõ Pinyin (vd: nihao, lvyou)..."
+                        class="w-full pl-10 pr-20 py-2.5 sm:py-3 rounded-2xl bg-slate-950/90 border-2 border-pink-500/60 focus:border-pink-400 text-center text-lg sm:text-xl font-bold tracking-wider text-white placeholder-slate-500 focus:outline-none shadow-2xl shadow-pink-500/20">
+                    <button onclick="Game.triggerManualFire()" id="manualFireBtn" class="hidden absolute right-2 px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs rounded-xl transition">
+                        BẮN ↵
+                    </button>
+                </div>
+
+                <!-- Virtual QWERTY + ü Keyboard (For Mobile / Tablet / On-screen Toggle) -->
+                <div id="virtualKeyboard" class="hidden w-full max-w-2xl glass-panel rounded-2xl p-1.5 sm:p-2 flex flex-col gap-1">
+                    <!-- Row 1 -->
+                    <div class="grid grid-cols-10 gap-1">
+                        <button type="button" class="v-key bg-slate-800/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="q">Q</button>
+                        <button type="button" class="v-key bg-slate-800/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="w">W</button>
+                        <button type="button" class="v-key bg-slate-800/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="e">E</button>
+                        <button type="button" class="v-key bg-slate-800/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="r">R</button>
+                        <button type="button" class="v-key bg-slate-800/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="t">T</button>
+                        <button type="button" class="v-key bg-slate-800/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="y">Y</button>
+                        <button type="button" class="v-key bg-slate-800/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="u">U</button>
+                        <button type="button" class="v-key bg-slate-800/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="i">I</button>
+                        <button type="button" class="v-key bg-slate-800/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="o">O</button>
+                        <button type="button" class="v-key bg-slate-800/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="p">P</button>
+                    </div>
+                    <!-- Row 2 -->
+                    <div class="grid grid-cols-10 gap-1 px-2">
+                        <button type="button" class="v-key bg-slate-800/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="a">A</button>
+                        <button type="button" class="v-key bg-slate-800/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="s">S</button>
+                        <button type="button" class="v-key bg-slate-800/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="d">D</button>
+                        <button type="button" class="v-key bg-slate-800/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="f">F</button>
+                        <button type="button" class="v-key bg-slate-800/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="g">G</button>
+                        <button type="button" class="v-key bg-slate-800/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="h">H</button>
+                        <button type="button" class="v-key bg-slate-800/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="j">J</button>
+                        <button type="button" class="v-key bg-slate-800/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="k">K</button>
+                        <button type="button" class="v-key bg-slate-800/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="l">L</button>
+                        <button type="button" class="v-key bg-pink-700/90 text-pink-100 font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="ü">Ü</button>
+                    </div>
+                    <!-- Row 3 -->
+                    <div class="grid grid-cols-10 gap-1">
+                        <button type="button" class="v-key col-span-2 bg-amber-600/90 text-white font-bold py-2 rounded-lg text-xs" data-action="fire">BẮN ↵</button>
+                        <button type="button" class="v-key bg-slate-800/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="z">Z</button>
+                        <button type="button" class="v-key bg-slate-800/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="x">X</button>
+                        <button type="button" class="v-key bg-slate-800/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="c">C</button>
+                        <button type="button" class="v-key bg-slate-800/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="v">V (ü)</button>
+                        <button type="button" class="v-key bg-slate-800/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="b">B</button>
+                        <button type="button" class="v-key bg-slate-800/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="n">N</button>
+                        <button type="button" class="v-key bg-slate-800/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-key="m">M</button>
+                        <button type="button" class="v-key bg-rose-700/90 text-white font-bold py-2 rounded-lg text-xs sm:text-sm" data-action="backspace"><i class="fa-solid fa-delete-left"></i></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- 3. PAUSE OVERLAY (MÀN HÌNH TẠM DỪNG)                      -->
+        <!-- ========================================================= -->
+        <div id="pauseOverlay" class="hidden absolute inset-0 z-30 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+            <div class="glass-panel rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center flex flex-col gap-4">
+                <div class="w-16 h-16 rounded-2xl bg-amber-500/20 border border-amber-400/40 text-amber-300 flex items-center justify-center mx-auto text-3xl">
+                    <i class="fa-solid fa-pause"></i>
+                </div>
+                <h2 class="text-2xl font-extrabold text-white">TẠM DỪNG</h2>
+                <p class="text-sm text-slate-400">Thời gian và phi đao đã được đóng băng.</p>
+                <div class="flex flex-col gap-2.5 mt-2">
+                    <button onclick="Game.togglePause()" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold shadow-lg hover:opacity-95 transition">
+                        <i class="fa-solid fa-play mr-1.5"></i> Tiếp tục chiến đấu
+                    </button>
+                    <button onclick="Game.restartCurrent()" class="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold transition border border-slate-700">
+                        <i class="fa-solid fa-rotate-right mr-1.5"></i> Chơi lại từ đầu
+                    </button>
+                    <button onclick="Game.quitToLobby()" class="w-full py-3 rounded-xl bg-rose-950/80 hover:bg-rose-900 text-rose-200 font-semibold transition border border-rose-800/50">
+                        <i class="fa-solid fa-right-from-bracket mr-1.5"></i> Thoát về sảnh chính
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- 4. SUMMARY & REVIEW SCREEN (MÀN HÌNH TỔNG KẾT & ÔN TẬP)   -->
+        <!-- ========================================================= -->
+        <div id="summaryScreen" class="hidden absolute inset-0 z-30 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+            <div class="glass-panel rounded-3xl p-4 sm:p-6 max-w-3xl w-full max-h-full flex flex-col gap-4 border border-pink-500/30">
+
+                <!-- Result Header -->
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                    <div>
+                        <span id="sumStatusBadge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">Hoàn thành</span>
+                        <h2 id="sumTitle" class="text-xl sm:text-2xl font-black text-white mt-1">TỔNG KẾT TRẬN ĐẤU</h2>
+                        <p id="sumMeta" class="text-xs text-slate-400">HSK1 • Chế độ Vượt ải</p>
+                        <p id="leaderboardSaveStatus" class="text-xs text-slate-400" role="status" aria-live="polite"></p>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-xs text-slate-400 uppercase font-bold">Tổng Điểm</div>
+                        <div id="sumScore" class="text-3xl sm:text-4xl font-black bg-gradient-to-r from-amber-300 to-pink-400 bg-clip-text text-transparent">0</div>
+                    </div>
+                </div>
+
+                <!-- 6 Metrics Grid -->
+                <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                    <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 text-center">
+                        <div class="text-[11px] text-slate-400">Từ đúng</div>
+                        <div id="sumCorrect" class="text-lg font-extrabold text-emerald-400">0</div>
+                    </div>
+                    <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 text-center">
+                        <div class="text-[11px] text-slate-400">Gõ sai</div>
+                        <div id="sumWrongKey" class="text-lg font-extrabold text-amber-400">0</div>
+                    </div>
+                    <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 text-center">
+                        <div class="text-[11px] text-slate-400">Bỏ lỡ</div>
+                        <div id="sumMissed" class="text-lg font-extrabold text-rose-400">0</div>
+                    </div>
+                    <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 text-center">
+                        <div class="text-[11px] text-slate-400">Chính xác</div>
+                        <div id="sumAccuracy" class="text-lg font-extrabold text-cyan-400">100%</div>
+                    </div>
+                    <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 text-center">
+                        <div class="text-[11px] text-slate-400">Max Combo</div>
+                        <div id="sumMaxCombo" class="text-lg font-extrabold text-pink-400">0</div>
+                    </div>
+                    <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 text-center">
+                        <div class="text-[11px] text-slate-400">Tốc độ CPM</div>
+                        <div id="sumCpm" class="text-lg font-extrabold text-purple-400">0</div>
+                    </div>
+                </div>
+
+                <!-- Review List (Danh sách từ cần ôn) -->
+                <div class="flex-1 min-h-[140px] max-h-[240px] bg-slate-950/70 border border-slate-800 rounded-2xl p-3 flex flex-col">
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="text-xs sm:text-sm font-bold text-rose-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-book-medical"></i> Danh sách từ cần ôn tập (<span id="reviewCount">0</span> từ)
+                        </h3>
+                        <span class="text-[11px] text-slate-400">Bấm loa để nghe lại phát âm</span>
+                    </div>
+                    <div id="reviewWordsList" class="flex-1 overflow-y-auto space-y-1.5 pr-1">
+                        <!-- Rendered by JS -->
+                    </div>
+                </div>
+
+                <!-- Bottom Action Buttons -->
+                <div class="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                    <button onclick="Game.quitToLobby()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-bold transition">
+                        Về sảnh chính
+                    </button>
+                    <button id="btnRetryWrong" onclick="Game.retryWrongWords()" class="hidden px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs sm:text-sm font-bold transition shadow-lg shadow-amber-600/20">
+                        <i class="fa-solid fa-dumbbell mr-1"></i> Luyện lại từ sai
+                    </button>
+                    <button id="btnNextStage" onclick="Game.nextStage()" class="hidden px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:opacity-95 text-white text-xs sm:text-sm font-extrabold transition shadow-lg">
+                        Chặng tiếp theo <i class="fa-solid fa-arrow-right ml-1"></i>
+                    </button>
+                    <button onclick="Game.restartCurrent()" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 hover:opacity-95 text-white text-xs sm:text-sm font-extrabold transition shadow-lg">
+                        <i class="fa-solid fa-rotate-right mr-1"></i> Chơi lại
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- 5. MODALS: TỦ ĐỒ, BẢNG XẾP HẠNG, QUẢN TRỊ, HƯỚNG DẪN      -->
+        <!-- ========================================================= -->
+
+        <!-- 5.1 WARDROBE MODAL (TỦ ĐỒ VÕ SĨ GẤU TRÚC) -->
+        <div id="wardrobeModal" class="hidden fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="glass-panel rounded-3xl p-5 sm:p-6 max-w-lg w-full flex flex-col gap-4">
+                <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                    <h3 class="text-lg font-extrabold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-hat-wizard text-indigo-400"></i> Tủ Đồ Võ Sĩ Gấu Trúc
+                    </h3>
+                    <button onclick="UI.closeModal('wardrobeModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+                </div>
+                <div class="space-y-3 text-xs sm:text-sm">
+                    <div>
+                        <label class="font-bold text-slate-300 block mb-1.5">Trang phục võ sĩ:</label>
+                        <div class="grid grid-cols-3 gap-2" id="wardrobe-outfit"></div>
+                    </div>
+                    <div>
+                        <label class="font-bold text-slate-300 block mb-1.5">Nón tre giang hồ:</label>
+                        <div class="grid grid-cols-3 gap-2" id="wardrobe-hat"></div>
+                    </div>
+                    <div>
+                        <label class="font-bold text-slate-300 block mb-1.5">Loại Phi Đao:</label>
+                        <div class="grid grid-cols-3 gap-2" id="wardrobe-blade"></div>
+                    </div>
+                    <div>
+                        <label class="font-bold text-slate-300 block mb-1.5">Hiệu ứng tiêu diệt:</label>
+                        <div class="grid grid-cols-3 gap-2" id="wardrobe-effect"></div>
+                    </div>
+                </div>
+                <button onclick="UI.closeModal('wardrobeModal')" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold mt-2">Lưu & Đóng</button>
+            </div>
+        </div>
+
+        <!-- 5.2 LEADERBOARD MODAL (BẢNG XẾP HẠNG) -->
+        <div id="leaderboardModal" class="hidden fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="glass-panel rounded-3xl p-5 sm:p-6 max-w-2xl w-full max-h-[85vh] flex flex-col gap-4">
+                <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                    <h3 class="text-lg font-extrabold text-amber-300 flex items-center gap-2">
+                        <i class="fa-solid fa-trophy"></i> Bảng Xếp Hạng Cao Thủ Phi Đao
+                    </h3>
+                    <button onclick="UI.closeModal('leaderboardModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <select id="lbFilterHsk" onchange="Leaderboard.render()" class="bg-slate-800 text-white text-xs font-bold rounded-lg px-3 py-1.5 border border-slate-700">
+                    </select>
+                    <select id="lbFilterMode" onchange="Leaderboard.render()" class="bg-slate-800 text-white text-xs font-bold rounded-lg px-3 py-1.5 border border-slate-700">
+                        <option value="stage">Chế độ Vượt ải</option>
+                        <option value="time60">Thử thách 60 giây</option>
+                    </select>
+                </div>
+                <div class="flex-1 overflow-y-auto">
+                    <table class="w-full text-left text-xs sm:text-sm">
+                        <thead class="text-slate-400 border-b border-slate-800">
+                            <tr>
+                                <th class="py-2 px-2">#</th>
+                                <th class="py-2 px-2">Học viên</th>
+                                <th class="py-2 px-2">Cấp</th>
+                                <th class="py-2 px-2">Điểm</th>
+                                <th class="py-2 px-2">CPM</th>
+                                <th class="py-2 px-2">Ngày</th>
+                            </tr>
+                        </thead>
+                        <tbody id="leaderboardBody" class="divide-y divide-slate-800/60"></tbody>
+                    </table>
+                </div>
+                <div id="leaderboardMyStanding" class="border-t border-dashed border-slate-700 pt-3 flex flex-wrap items-center justify-between gap-3" role="status" aria-live="polite">
+                    <div>
+                        <p class="text-xs text-slate-400">Điểm của tài khoản</p>
+                        <p id="leaderboardMyScore" class="text-lg font-black text-amber-300">—</p>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-xs text-slate-400">Thứ hạng</p>
+                        <p id="leaderboardMyRank" class="text-lg font-black text-amber-300">—</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5.3 ADMIN DATA MODAL (QUẢN TRỊ TỪ VỰNG & IMPORT CSV) -->
+        <div id="adminModal" class="hidden fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="glass-panel rounded-3xl p-5 sm:p-6 max-w-2xl w-full max-h-[88vh] flex flex-col gap-3">
+                <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                    <h3 class="text-lg font-extrabold text-emerald-300 flex items-center gap-2">
+                        <i class="fa-solid fa-database"></i> Quản Trị Kho Từ Vựng (Admin / Giáo Viên)
+                    </h3>
+                    <button onclick="UI.closeModal('adminModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+                </div>
+
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 text-xs space-y-2">
+                    <p class="text-slate-300 font-semibold">Nhập nhanh dữ liệu từ CSV (Mỗi dòng: <code class="text-pink-300">ChữHán,PinyinCóDấu,NghĩaTiếngViệt,CấpHSK,BàiSố</code>):</p>
+                    <textarea id="csvImportArea" rows="4" placeholder="Ví dụ:&#10;电脑,diànnǎo,máy tính,HSK4,1&#10;旅游,lǚyóu,du lịch,HSK4,1"
+                        class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-white font-mono text-xs focus:outline-none focus:border-emerald-400"></textarea>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg cursor-pointer font-semibold">
+                            <i class="fa-solid fa-file-csv mr-1"></i> Tải file .CSV
+                            <input type="file" accept=".csv,.txt" onchange="AdminManager.handleFileUpload(event)" class="hidden">
+                        </label>
+                        <div class="flex gap-2">
+                            <button onclick="AdminManager.exportCsv()" class="px-3 py-1.5 bg-indigo-600/80 hover:bg-indigo-500 text-white rounded-lg font-semibold">
+                                <i class="fa-solid fa-download mr-1"></i> Xuất CSV
+                            </button>
+                            <button onclick="AdminManager.importFromTextarea()" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-bold">
+                                + Nhập vào kho
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="adminToast" class="hidden text-xs font-semibold px-3 py-2 rounded-lg bg-emerald-950/90 border border-emerald-500/40 text-emerald-300"></div>
+
+                <!-- Summary of current vocabulary counts per HSK -->
+                <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
+                    <div class="text-xs font-bold text-slate-300 mb-2">Thống kê dữ liệu hiện có trong hệ thống:</div>
+                    <div id="adminHskSummary" class="grid grid-cols-4 sm:grid-cols-7 gap-2 text-center text-xs"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5.4 GUIDE MODAL (HƯỚNG DẪN CHƠI) -->
+        <div id="guideModal" class="hidden fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="glass-panel rounded-3xl p-5 sm:p-6 max-w-lg w-full flex flex-col gap-3">
+                <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                    <h3 class="text-lg font-extrabold text-pink-300 flex items-center gap-2">
+                        <i class="fa-solid fa-scroll"></i> Bí Kíp Luyện Phi Đao
+                    </h3>
+                    <button onclick="UI.closeModal('guideModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+                </div>
+                <ul class="space-y-2.5 text-xs sm:text-sm text-slate-200 list-disc pl-5">
+                    <li><strong>Phóng phi đao tự động:</strong> Nhìn chữ Hán đang rơi và gõ Pinyin không dấu (ví dụ <code class="text-amber-300">你好</code> → gõ <code class="text-emerald-300">nihao</code>). Gõ đủ chữ, gấu trúc tự động phóng phi đao tiêu diệt mục tiêu!</li>
+                    <li><strong>Âm ü đặc biệt:</strong> Có thể gõ <code class="text-pink-300">v</code> hoặc <code class="text-pink-300">u</code> thay cho <code class="text-pink-300">ü</code> (ví dụ <code class="text-amber-300">旅游</code> → gõ <code class="text-emerald-300">lvyou</code> hoặc <code class="text-emerald-300">luyou</code>).</li>
+                    <li><strong>Xử lý trùng tiền tố:</strong> Nếu trên màn hình có cả <code class="text-amber-300">中 (zhong)</code> và <code class="text-amber-300">中国 (zhongguo)</code>, khi gõ xong <code class="text-emerald-300">zhong</code> bạn có thể nhấn <strong>Space</strong> hoặc <strong>Enter</strong> để bắn từ ngắn ngay, hoặc gõ tiếp <code class="text-emerald-300">guo</code> để bắn từ dài.</li>
+                    <li><strong>Phát âm tự động:</strong> Mỗi khi tiêu diệt từ hoặc để từ rơi chạm đáy, hệ thống sẽ tự động đọc chuẩn tiếng Trung phổ thông để bạn ghi nhớ.</li>
+                    <li><strong>Tính điểm & Combo:</strong> +10đ/từ; Combo 3 (+10đ), Combo 5 (+20đ), Combo 10 (+50đ).</li>
+                </ul>
+                <button onclick="UI.closeModal('guideModal')" class="w-full py-2.5 rounded-xl bg-pink-600 hover:bg-pink-500 text-white font-bold mt-2">Đã hiểu, xuất chiêu!</button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- JAVASCRIPT ENGINE                                         -->
+    <!-- ========================================================= -->
+    <script>
+        /**
+         * 1. PINYIN NORMALIZATION & UTILITY FUNCTIONS
+         * Chuẩn hóa Pinyin có dấu thanh thành chuỗi không dấu để so khớp đáp án.
+         */
+        const PinyinUtils = {
+            toneMap: {
+                'ā':'a','á':'a','ǎ':'a','à':'a',
+                'ē':'e','é':'e','ě':'e','è':'e',
+                'ī':'i','í':'i','ǐ':'i','ì':'i',
+                'ō':'o','ó':'o','ǒ':'o','ò':'o',
+                'ū':'u','ú':'u','ǔ':'u','ù':'u',
+                'ǖ':'v','ǘ':'v','ǚ':'v','ǜ':'v','ü':'v',
+                'ń':'n','ň':'n','ǹ':'n'
+            },
+            // Chuyển Pinyin chuẩn có dấu -> dạng chuẩn hóa viết thường, không khoảng trắng, ü -> v
+            normalize(str) {
+                if (!str) return '';
+                let res = str.toLowerCase().trim();
+                res = res.replace(/u:/g, 'v');
+                let out = '';
+                for (let ch of res) {
+                    out += this.toneMap[ch] || ch;
+                }
+                return out.replace(/[^a-zv]/g, '');
+            },
+            // Tạo các biến thể chấp nhận được (ví dụ lvyou chấp nhận cả luyou)
+            getAcceptedVariants(pinyinWithTones) {
+                const base = this.normalize(pinyinWithTones);
+                const variants = new Set([base]);
+                if (base.includes('v')) {
+                    variants.add(base.replace(/v/g, 'u'));
+                }
+                return Array.from(variants);
+            }
+        };
+
+        const HSK_LEVELS = ['HSK1', 'HSK2', 'HSK3', 'HSK4', 'HSK5', 'HSK6', 'HSK7-9'];
+
+        /**
+         * 3. STORAGE & STATE PERSISTENCE
+         */
+        const Storage = {
+            databaseVocabulary: null,
+            setDatabaseVocabulary(list) {
+                this.databaseVocabulary = list;
+            },
+            getLocalVocab() {
+                try {
+                    const saved = localStorage.getItem('phidao_vocab_v1');
+                    if (!saved) return [];
+                    const list = JSON.parse(saved);
+                    if (!Array.isArray(list)) return [];
+                    return list.filter(word =>
+                        word &&
+                        typeof word.id === 'string' &&
+                        word.id.startsWith('custom_') &&
+                        HSK_LEVELS.includes(word.hsk) &&
+                        Number.isInteger(word.lesson)
+                    );
+                } catch (e) {
+                    return [];
+                }
+            },
+            getVocabKey(word) {
+                return `${word.hsk}:${word.lesson}:${String(word.hanzi).trim()}:${String(word.pinyin).trim().toLowerCase()}`;
+            },
+            getVocab() {
+                if (!Array.isArray(this.databaseVocabulary)) return [];
+                const vocabulary = new Map();
+                this.databaseVocabulary.forEach(word => vocabulary.set(this.getVocabKey(word), word));
+                this.getLocalVocab().forEach(word => {
+                    const key = this.getVocabKey(word);
+                    if (!vocabulary.has(key)) vocabulary.set(key, word);
+                });
+                return [...vocabulary.values()];
+            },
+            saveVocab(list) {
+                try {
+                    localStorage.setItem('phidao_vocab_v1', JSON.stringify(list));
+                } catch (e) {}
+            },
+            getStats() {
+                try {
+                    return JSON.parse(localStorage.getItem('phidao_stats_v1')) || {
+                        highScores: {},
+                        bestCpm: {},
+                        unlockedStages: {}
+                    };
+                } catch (e) {
+                    return { highScores: {}, bestCpm: {}, unlockedStages: {} };
+                }
+            },
+            saveStats(stats) {
+                try {
+                    localStorage.setItem('phidao_stats_v1', JSON.stringify(stats));
+                } catch (e) {}
+            },
+            getWardrobe() {
+                try {
+                    return JSON.parse(localStorage.getItem('phidao_wardrobe_v1')) || {
+                        outfit: 'crimson',
+                        hat: 'bamboo',
+                        blade: 'silver',
+                        effect: 'sakura'
+                    };
+                } catch (e) {
+                    return { outfit: 'crimson', hat: 'bamboo', blade: 'silver', effect: 'sakura' };
+                }
+            },
+            saveWardrobe(w) {
+                try {
+                    localStorage.setItem('phidao_wardrobe_v1', JSON.stringify(w));
+                } catch (e) {}
+            }
+        };
+
+        /**
+         * 4. AUDIO ENGINE (WEB SPEECH API QUEUE + SYNTH SOUND EFFECTS)
+         * Đảm bảo phát âm tiếng Trung chuẩn zh-CN không chồng chéo và hiệu ứng âm thanh phi đao.
+         */
+        const AudioEngine = {
+            muted: false,
+            queue: [],
+            isSpeaking: false,
+            audioCtx: null,
+            zhVoice: null,
+
+            init() {
+                if ('speechSynthesis' in window) {
+                    const loadVoices = () => {
+                        const voices = window.speechSynthesis.getVoices();
+                        this.zhVoice = voices.find(v => v.lang === 'zh-CN') ||
+                                       voices.find(v => v.lang.startsWith('zh')) || null;
+                    };
+                    loadVoices();
+                    window.speechSynthesis.onvoiceschanged = loadVoices;
+                }
+            },
+
+            ensureAudioCtx() {
+                if (!this.audioCtx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) this.audioCtx = new AudioContext();
+                }
+                if (this.audioCtx && this.audioCtx.state === 'suspended') {
+                    this.audioCtx.resume();
+                }
+            },
+
+            toggleMute() {
+                this.muted = !this.muted;
+                const btn = document.getElementById('btnSoundToggle');
+                if (this.muted) {
+                    btn.innerHTML = '<i class="fa-solid fa-volume-xmark text-rose-400"></i>';
+                    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+                    this.queue = [];
+                    this.isSpeaking = false;
+                } else {
+                    btn.innerHTML = '<i class="fa-solid fa-volume-high text-emerald-400"></i>';
+                }
+            },
+
+            // Hàng đợi đọc từ vựng tiếng Trung chuẩn
+            speakChinese(hanzi, priority = false) {
+                if (this.muted || !hanzi || !('speechSynthesis' in window)) return;
+                // Tránh trùng lặp từ đang chờ ngay cuối hàng đợi
+                if (this.queue.length > 0 && this.queue[this.queue.length - 1] === hanzi) return;
+
+                if (priority) {
+                    window.speechSynthesis.cancel();
+                    this.queue = [hanzi];
+                    this.isSpeaking = false;
+                } else {
+                    this.queue.push(hanzi);
+                }
+                this.processQueue();
+            },
+
+            processQueue() {
+                if (this.isSpeaking || this.queue.length === 0 || this.muted) return;
+                const text = this.queue.shift();
+                this.isSpeaking = true;
+
+                try {
+                    const utter = new SpeechSynthesisUtterance(text);
+                    utter.lang = 'zh-CN';
+                    if (this.zhVoice) utter.voice = this.zhVoice;
+                    utter.rate = 0.95;
+                    utter.pitch = 1.0;
+
+                    const done = () => {
+                        this.isSpeaking = false;
+                        setTimeout(() => this.processQueue(), 80);
+                    };
+                    utter.onend = done;
+                    utter.onerror = done;
+
+                    // Fallback timeout phòng trường hợp trình duyệt treo sự kiện onend
+                    setTimeout(() => {
+                        if (this.isSpeaking) done();
+                    }, 2200);
+
+                    window.speechSynthesis.speak(utter);
+                } catch (e) {
+                    this.isSpeaking = false;
+                }
+            },
+
+            // Hiệu ứng âm thanh phóng phi đao (Whoosh)
+            playThrowSfx() {
+                if (this.muted) return;
+                try {
+                    this.ensureAudioCtx();
+                    const ctx = this.audioCtx;
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(650, ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(180, ctx.currentTime + 0.14);
+                    gain.gain.setValueAtTime(0.18, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.15);
+                } catch (e) {}
+            },
+
+            // Hiệu ứng âm thanh tiêu diệt mục tiêu & combo
+            playHitSfx(combo = 1) {
+                if (this.muted) return;
+                try {
+                    this.ensureAudioCtx();
+                    const ctx = this.audioCtx;
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    const baseFreq = Math.min(1100, 520 + combo * 45);
+                    osc.frequency.setValueAtTime(baseFreq, ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.35, ctx.currentTime + 0.12);
+                    gain.gain.setValueAtTime(0.22, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.17);
+                } catch (e) {}
+            },
+
+            // Hiệu ứng âm thanh mất tim
+            playMissSfx() {
+                if (this.muted) return;
+                try {
+                    this.ensureAudioCtx();
+                    const ctx = this.audioCtx;
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(190, ctx.currentTime);
+                    osc.frequency.linearRampToValueAtTime(95, ctx.currentTime + 0.25);
+                    gain.gain.setValueAtTime(0.2, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.26);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.27);
+                } catch (e) {}
+            }
+        };
+
+        /**
+         * 5. LOBBY & CONFIGURATION CONTROLLER
+         */
+        const Lobby = {
+            selectedHsk: 'HSK1',
+            databaseLevels: [],
+            vocabularyStatus: 'loading',
+            vocabularyError: '',
+            requiresLogin: false,
+            scopeMode: 'all', // 'all' | 'multi' | 'range'
+            selectedLessons: new Set(),
+            rangeStart: 1,
+            rangeEnd: 5,
+            gameMode: 'stage', // 'stage' | 'time60'
+            selectedStage: 1,
+            difficulty: 'medium', // 'easy' | 'medium' | 'hard'
+            displayType: 'han_pin', // 'han_pin' | 'han' | 'pin' | 'meaning'
+            WORDS_PER_STAGE: 20,
+
+            init() {
+                this.vocabularyStatus = 'loading';
+                this.renderHskButtons();
+                document.getElementById('startGameBtn').disabled = true;
+                document.getElementById('lobbyTargetHanzi').textContent = '—';
+                document.getElementById('lobbyTargetHint').textContent = 'Đang tải từ vựng từ cơ sở dữ liệu...';
+                this.setGameMode('stage');
+                this.setDifficulty('medium');
+                this.setDisplayType('han_pin');
+                this.renderScopeUI();
+                this.loadDatabaseVocabulary();
+            },
+
+            async loadDatabaseVocabulary() {
+                this.vocabularyStatus = 'loading';
+                this.vocabularyError = '';
+                this.requiresLogin = false;
+                this.renderHskButtons();
+                document.getElementById('emptyDataAlert').classList.add('hidden');
+                document.getElementById('startGameBtn').disabled = true;
+                const badge = document.getElementById('hskDataBadge');
+                badge.dataset.state = 'loading';
+                badge.textContent = 'Đang tải...';
+                document.getElementById('lobbyTargetHanzi').textContent = '—';
+                document.getElementById('lobbyTargetHint').textContent = 'Đang tải từ vựng từ cơ sở dữ liệu...';
+                this.renderScopeUI();
+
+                try {
+                    const response = await fetch('/api/phi-dao/vocabulary', {
+                        headers: { Accept: 'application/json' },
+                        cache: 'no-store'
+                    });
+                    if (response.redirected || response.status === 401 || response.status === 403) {
+                        this.requiresLogin = true;
+                        throw new Error('Cần đăng nhập để tải từ vựng. Sau khi đăng nhập, bạn sẽ được quay lại trò chơi.');
+                    }
+                    if (!response.ok) {
+                        throw new Error(`Máy chủ trả về lỗi ${response.status}.`);
+                    }
+
+                    const data = await response.json();
+                    if (!data || !Array.isArray(data.levels) || !Array.isArray(data.vocabulary)) {
+                        throw new Error('Máy chủ trả về dữ liệu từ vựng không hợp lệ.');
+                    }
+
+                    this.databaseLevels = data.levels;
+                    Storage.setDatabaseVocabulary(data.vocabulary);
+                    this.vocabularyStatus = 'ready';
+                    Leaderboard.syncHskOptions();
+                    this.renderHskButtons();
+                    AdminManager.renderSummary();
+
+                    const selectedLevel = this.databaseLevels.find(level =>
+                        level.label === this.selectedHsk && level.wordCount > 0
+                    );
+                    const firstAvailableLevel = selectedLevel || this.databaseLevels.find(level => level.wordCount > 0);
+                    if (firstAvailableLevel) {
+                        this.selectHsk(firstAvailableLevel.label);
+                    } else {
+                        this.selectedHsk = 'HSK1';
+                        document.getElementById('lobbyHskLabel').textContent = 'HSK 1';
+                        document.getElementById('lobbyTargetHanzi').textContent = '—';
+                        document.getElementById('lobbyTargetHint').textContent = 'Chưa có từ vựng trong các khóa HSK đã xuất bản.';
+                        this.renderScopeUI();
+                        this.updateFilteredStats();
+                    }
+                } catch (error) {
+                    console.error('Could not load Phi Dao vocabulary:', error);
+                    this.vocabularyStatus = 'error';
+                    this.vocabularyError = error instanceof Error
+                        ? error.message
+                        : 'Không thể tải dữ liệu từ vựng.';
+                    this.databaseLevels = [];
+                    Storage.setDatabaseVocabulary([]);
+                    Leaderboard.syncHskOptions();
+                    this.renderHskButtons();
+                    AdminManager.renderSummary();
+                    document.getElementById('lobbyTargetHanzi').textContent = '—';
+                    document.getElementById('lobbyTargetHint').textContent = 'Không thể tải từ vựng từ cơ sở dữ liệu.';
+                    this.renderScopeUI();
+                    this.updateFilteredStats();
+                }
+            },
+
+            renderHskButtons() {
+                const container = document.getElementById('hskButtons');
+                container.innerHTML = this.databaseLevels.map(levelData => {
+                    const { label, wordCount, lessons } = levelData;
+                    const available = this.vocabularyStatus === 'ready' && wordCount > 0;
+                    const active = available && label === this.selectedHsk;
+                    const buttonTitle = available
+                        ? `${wordCount} từ · ${lessons.length} bài`
+                        : `${label} chưa có từ vựng trong cơ sở dữ liệu`;
+                    return `<button type="button" ${available ? `onclick="Lobby.selectHsk('${label}')"` : 'disabled aria-disabled="true"'}
+                        title="${buttonTitle}"
+                        class="py-2 px-1 rounded-xl font-extrabold text-xs sm:text-sm transition border ${
+                            active
+                            ? 'bg-gradient-to-r from-pink-600 to-rose-600 text-white border-pink-300 shadow-lg shadow-pink-600/30'
+                            : available
+                                ? 'bg-slate-900/80 hover:bg-slate-800 text-slate-300 border-slate-700/80'
+                                : 'bg-slate-950/60 text-slate-500 border-slate-800'
+                        }">${label}</button>`;
+                }).join('');
+            },
+
+            getSelectedLevelData() {
+                return this.databaseLevels.find(level => level.label === this.selectedHsk);
+            },
+
+            getLessonOptions() {
+                const levelData = this.getSelectedLevelData();
+                if (!levelData) return [];
+
+                const counts = new Map();
+                Storage.getVocab()
+                    .filter(word => word.hsk === this.selectedHsk)
+                    .forEach(word => counts.set(word.lesson, (counts.get(word.lesson) || 0) + 1));
+
+                const lessons = new Map(levelData.lessons.map(lesson => [
+                    lesson.order,
+                    { ...lesson, wordCount: counts.get(lesson.order) || 0 }
+                ]));
+                counts.forEach((wordCount, order) => {
+                    if (!lessons.has(order)) {
+                        lessons.set(order, { order, title: `Bài ${order} (CSV)`, wordCount });
+                    }
+                });
+                return [...lessons.values()].sort((a, b) => a.order - b.order);
+            },
+
+            escapeHtml(value) {
+                const replacements = {
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#39;'
+                };
+                return String(value).replace(/[&<>"']/g, character => replacements[character]);
+            },
+
+            selectHsk(level) {
+                const levelData = this.databaseLevels.find(item => item.label === level && item.wordCount > 0);
+                if (this.vocabularyStatus !== 'ready' || !levelData) return;
+
+                this.selectedHsk = level;
+                this.renderHskButtons();
+                const lessons = this.getLessonOptions().filter(lesson => lesson.wordCount > 0);
+                document.getElementById('lobbyHskLabel').textContent = level.replace('HSK', 'HSK ');
+
+                this.selectedLessons = new Set();
+                this.rangeStart = lessons.length ? lessons[0].order : 1;
+                this.rangeEnd = lessons.length ? lessons[lessons.length - 1].order : 1;
+                this.selectedStage = 1;
+
+                this.renderScopeUI();
+                this.updateFilteredStats();
+            },
+
+            setScopeMode(mode) {
+                this.scopeMode = mode;
+                ['all', 'multi', 'range'].forEach(m => {
+                    const btn = document.getElementById(`scopeBtn-${m}`);
+                    if (m === mode) {
+                        btn.className = 'scope-tab px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 transition';
+                    } else {
+                        btn.className = 'scope-tab px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+                    }
+                });
+                this.renderScopeUI();
+                this.updateFilteredStats();
+            },
+
+            renderScopeUI() {
+                const container = document.getElementById('lessonScopeContainer');
+                if (this.vocabularyStatus === 'loading') {
+                    container.textContent = 'Đang tải danh sách bài học...';
+                    return;
+                }
+                if (this.vocabularyStatus === 'error') {
+                    const embeddedInStudentRoute = new URLSearchParams(window.location.search).get('embedded') === 'student';
+                    const returnTo = embeddedInStudentRoute
+                        ? '/student/phi-dao'
+                        : `${window.location.pathname}${window.location.search}${window.location.hash}`;
+                    const loginUrl = `/login?returnTo=${encodeURIComponent(returnTo)}`;
+                    const loginTarget = embeddedInStudentRoute ? ' target="_top"' : '';
+                    const recovery = this.requiresLogin
+                        ? `<a${loginTarget} href="${this.escapeHtml(loginUrl)}" class="px-2.5 py-1 rounded-lg border border-rose-400/50 text-rose-100 hover:bg-rose-900/50">Đăng nhập</a>`
+                        : '<button type="button" onclick="Lobby.loadDatabaseVocabulary()" class="px-2.5 py-1 rounded-lg border border-rose-400/50 text-rose-100 hover:bg-rose-900/50">Thử lại</button>';
+                    container.innerHTML = `<div class="flex flex-wrap items-center justify-center gap-2 text-xs text-rose-200">
+                        <span>${this.escapeHtml(this.vocabularyError)}</span>
+                        ${recovery}
+                    </div>`;
+                    return;
+                }
+
+                const levelData = this.getSelectedLevelData();
+                const lessons = this.getLessonOptions();
+                if (!levelData || lessons.length === 0) {
+                    container.textContent = `Cấp độ ${this.selectedHsk} chưa có bài học trong cơ sở dữ liệu.`;
+                    return;
+                }
+
+                if (this.scopeMode === 'all') {
+                    const lessonsWithWords = lessons.filter(lesson => lesson.wordCount > 0).length;
+                    container.innerHTML = `
+                        <div class="flex items-center justify-between text-xs text-slate-300 py-2 px-1">
+                            <span>Đã chọn <strong>${lessons.length} bài</strong> của <strong>${this.escapeHtml(levelData.courseTitle)}</strong> · ${lessonsWithWords} bài có từ vựng.</span>
+                            <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">Tất cả</span>
+                        </div>`;
+                } else if (this.scopeMode === 'multi') {
+                    container.innerHTML = `
+                        <div class="flex flex-wrap gap-1.5 max-h-[136px] overflow-y-auto py-1">
+                            ${lessons.map(lesson => {
+                                const checked = this.selectedLessons.has(lesson.order);
+                                const unavailable = lesson.wordCount === 0;
+                                const lessonTitle = lesson.title || `Bài ${lesson.order}`;
+                                const title = this.escapeHtml(`${lessonTitle} · ${lesson.wordCount} từ`);
+                                const shortTitle = lessonTitle.length > 12
+                                    ? `${lessonTitle.slice(0, 11)}…`
+                                    : lessonTitle;
+                                const style = unavailable
+                                    ? 'bg-slate-900 border-slate-800 text-slate-600'
+                                    : checked
+                                        ? 'bg-pink-600/90 border-pink-400 text-white'
+                                        : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-white';
+                                return `<button type="button" ${unavailable ? 'disabled' : `onclick="Lobby.toggleLesson(${lesson.order}, this)"`}
+                                    aria-pressed="${checked}"
+                                    title="${title}" aria-label="Bài ${lesson.order}: ${title}"
+                                    class="px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
+                                        style
+                                    }"><span>Bài ${lesson.order}</span><span class="ml-1 inline-block max-w-[96px] truncate align-bottom font-medium opacity-80">${this.escapeHtml(shortTitle)}</span></button>`;
+                            }).join('')}
+                        </div>`;
+                } else if (this.scopeMode === 'range') {
+                    const renderOptions = selectedOrder => lessons.map(lesson => {
+                        const lessonTitle = lesson.title || `Bài ${lesson.order}`;
+                        const shortTitle = lessonTitle.length > 24
+                            ? `${lessonTitle.slice(0, 23)}...`
+                            : lessonTitle;
+                        const unavailable = lesson.wordCount === 0;
+                        return `<option value="${lesson.order}" ${unavailable ? 'disabled' : ''}
+                            ${lesson.order === selectedOrder ? 'selected' : ''}>
+                            Bài ${lesson.order} · ${this.escapeHtml(shortTitle)}${unavailable ? ' (chưa có từ)' : ''}
+                        </option>`;
+                    }).join('');
+                    const startOptions = renderOptions(this.rangeStart);
+                    const endOptions = renderOptions(this.rangeEnd);
+                    container.innerHTML = `
+                        <div class="flex flex-wrap items-center gap-3 py-1.5 text-xs">
+                            <span class="text-slate-300">Từ bài:</span>
+                            <select aria-label="Bài bắt đầu" onchange="Lobby.setRange('start', this.value)" class="max-w-full bg-slate-800 text-white font-bold px-2.5 py-1.5 rounded-lg border border-slate-600">
+                                ${startOptions}
+                            </select>
+                            <span class="text-slate-300">Đến bài:</span>
+                            <select aria-label="Bài kết thúc" onchange="Lobby.setRange('end', this.value)" class="max-w-full bg-slate-800 text-white font-bold px-2.5 py-1.5 rounded-lg border border-slate-600">
+                                ${endOptions}
+                            </select>
+                        </div>`;
+                }
+            },
+
+            toggleLesson(lessonNum, button) {
+                if (this.selectedLessons.has(lessonNum)) {
+                    this.selectedLessons.delete(lessonNum);
+                } else {
+                    this.selectedLessons.add(lessonNum);
+                }
+                const selected = this.selectedLessons.has(lessonNum);
+                button.classList.toggle('bg-pink-600/90', selected);
+                button.classList.toggle('border-pink-400', selected);
+                button.classList.toggle('text-white', selected);
+                button.classList.toggle('bg-slate-900', !selected);
+                button.classList.toggle('border-slate-700', !selected);
+                button.classList.toggle('text-slate-400', !selected);
+                button.classList.toggle('hover:text-white', !selected);
+                button.setAttribute('aria-pressed', String(selected));
+                this.updateFilteredStats();
+            },
+
+            setRange(type, val) {
+                const num = parseInt(val, 10);
+                if (type === 'start') {
+                    this.rangeStart = num;
+                    if (this.rangeEnd < num) this.rangeEnd = num;
+                } else {
+                    this.rangeEnd = num;
+                    if (this.rangeStart > num) this.rangeStart = num;
+                }
+                this.renderScopeUI();
+                this.updateFilteredStats();
+            },
+
+            getFilteredWords() {
+                const hskVocab = Storage.getVocab().filter(v => v.hsk === this.selectedHsk);
+                if (this.scopeMode === 'all') return hskVocab;
+                if (this.scopeMode === 'multi') {
+                    return hskVocab.filter(v => this.selectedLessons.has(v.lesson));
+                }
+                if (this.scopeMode === 'range') {
+                    return hskVocab.filter(v => v.lesson >= this.rangeStart && v.lesson <= this.rangeEnd);
+                }
+                return hskVocab;
+            },
+
+            updateFilteredStats() {
+                const words = this.getFilteredWords();
+                const totalWords = words.length;
+                const totalStages = totalWords > 0 ? Math.ceil(totalWords / this.WORDS_PER_STAGE) : 0;
+
+                document.getElementById('statTotalWords').textContent = totalWords;
+                document.getElementById('statTotalStages').textContent = totalStages;
+                if (this.vocabularyStatus === 'ready') {
+                    const previewWord = words[0];
+                    document.getElementById('lobbyTargetHanzi').textContent = previewWord?.hanzi || '—';
+                    document.getElementById('lobbyTargetHint').textContent = previewWord
+                        ? `${previewWord.pinyin} · ${previewWord.meaning}`
+                        : this.scopeMode === 'multi' && this.selectedLessons.size === 0
+                            ? 'Chọn ít nhất một bài có từ vựng.'
+                            : 'Chưa có từ vựng trong phạm vi đã chọn.';
+                }
+
+                const stats = Storage.getStats();
+                document.getElementById('statHighScore').textContent = stats.highScores[this.selectedHsk] || 0;
+                document.getElementById('statBestCpm').textContent = stats.bestCpm[this.selectedHsk] || 0;
+
+                const alertBox = document.getElementById('emptyDataAlert');
+                const startBtn = document.getElementById('startGameBtn');
+                const badge = document.getElementById('hskDataBadge');
+                const levelData = this.getSelectedLevelData();
+                const hasDatabaseWords = this.vocabularyStatus === 'ready' && levelData && levelData.wordCount > 0;
+                let canStart = false;
+
+                if (this.vocabularyStatus === 'loading') {
+                    alertBox.classList.add('hidden');
+                    badge.dataset.state = 'loading';
+                    badge.textContent = 'Đang tải...';
+                } else if (this.vocabularyStatus === 'error') {
+                    alertBox.classList.add('hidden');
+                    badge.dataset.state = 'error';
+                    badge.textContent = 'Lỗi tải dữ liệu';
+                } else if (!hasDatabaseWords) {
+                    alertBox.classList.add('hidden');
+                    badge.dataset.state = 'empty';
+                    badge.textContent = 'Chưa có từ vựng';
+                } else if (totalWords === 0) {
+                    alertBox.classList.remove('hidden');
+                    badge.dataset.state = 'empty';
+                    const noLessonSelected = this.scopeMode === 'multi' && this.selectedLessons.size === 0;
+                    badge.textContent = noLessonSelected ? 'Chưa chọn bài' : 'Thiếu dữ liệu';
+                    alertBox.querySelector('span').textContent = noLessonSelected
+                        ? 'Chọn ít nhất một bài có từ vựng để bắt đầu.'
+                        : 'Phạm vi này chưa có từ vựng. CSV nhập thêm chỉ được lưu trên trình duyệt này.';
+                } else {
+                    alertBox.classList.add('hidden');
+                    badge.dataset.state = 'ready';
+                    badge.textContent = '';
+                    canStart = true;
+                }
+                startBtn.disabled = !canStart;
+                startBtn.classList.toggle('opacity-40', !canStart);
+                startBtn.classList.toggle('cursor-not-allowed', !canStart);
+
+                // Populate Stage Select
+                const stageSelect = document.getElementById('stageSelect');
+                const unlocked = stats.unlockedStages[this.selectedHsk] || 1;
+                if (totalStages === 0) {
+                    stageSelect.innerHTML = `<option value="1">Chưa có chặng</option>`;
+                } else {
+                    if (this.selectedStage > totalStages) this.selectedStage = 1;
+                    let opts = '';
+                    for (let i = 1; i <= totalStages; i++) {
+                        const isLocked = i > unlocked;
+                        const startIdx = (i - 1) * this.WORDS_PER_STAGE + 1;
+                        const endIdx = Math.min(i * this.WORDS_PER_STAGE, totalWords);
+                        opts += `<option value="${i}" ${isLocked ? 'disabled' : ''} ${i === this.selectedStage ? 'selected' : ''}>
+                            Chặng ${i}/${totalStages} (Từ ${startIdx}–${endIdx}) ${isLocked ? '🔒' : '✓'}
+                        </option>`;
+                    }
+                    stageSelect.innerHTML = opts;
+                }
+            },
+
+            selectStage(val) {
+                this.selectedStage = parseInt(val, 10) || 1;
+            },
+
+            setGameMode(mode) {
+                this.gameMode = mode;
+                ['stage', 'time60'].forEach(m => {
+                    const btn = document.getElementById(`modeBtn-${m}`);
+                    if (m === mode) {
+                        btn.className = 'p-2.5 rounded-xl border-2 border-pink-400 bg-pink-950/50 text-white text-left transition flex flex-col justify-between shadow-md';
+                    } else {
+                        btn.className = 'p-2.5 rounded-xl border border-slate-700 bg-slate-900/70 text-slate-300 hover:bg-slate-800 text-left transition flex flex-col justify-between';
+                    }
+                });
+                document.getElementById('stageSelectorBox').classList.toggle('hidden', mode !== 'stage');
+                document.getElementById('time60OptionBox').classList.toggle('hidden', mode !== 'time60');
+            },
+
+            setDifficulty(diff) {
+                this.difficulty = diff;
+                ['easy', 'medium', 'hard'].forEach(d => {
+                    const btn = document.getElementById(`diffBtn-${d}`);
+                    if (d === diff) {
+                        btn.className = 'py-2 px-2 rounded-xl border-2 border-emerald-400 bg-emerald-950/60 text-emerald-200 text-xs font-extrabold transition text-center';
+                    } else {
+                        btn.className = 'py-2 px-2 rounded-xl border border-slate-700 bg-slate-900/70 text-slate-400 hover:text-white text-xs font-bold transition text-center';
+                    }
+                });
+            },
+
+            setDisplayType(type) {
+                this.displayType = type;
+                ['han_pin', 'han', 'pin', 'meaning'].forEach(t => {
+                    const btn = document.getElementById(`dispBtn-${t}`);
+                    if (t === type) {
+                        btn.className = 'py-2 px-1 rounded-xl border-2 border-purple-400 bg-purple-950/60 text-white text-center transition';
+                    } else {
+                        btn.className = 'py-2 px-1 rounded-xl border border-slate-700 bg-slate-900/70 text-slate-400 hover:text-white text-center transition';
+                    }
+                });
+            }
+        };
+
+        /**
+         * 6. VIRTUAL KEYBOARD CONTROLLER (MOBILE & TOUCH SUPPORT)
+         */
+        const VirtualKeyboard = {
+            visible: false,
+            init() {
+                // Tự động bật bàn phím ảo nếu phát hiện thiết bị cảm ứng nhỏ
+                if (window.innerWidth <= 820 && ('ontouchstart' in window || navigator.maxTouchPoints > 0)) {
+                    this.visible = true;
+                    document.getElementById('virtualKeyboard').classList.remove('hidden');
+                }
+
+                document.querySelectorAll('.v-key').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        const input = document.getElementById('pinyinInput');
+                        const key = btn.dataset.key;
+                        const action = btn.dataset.action;
+
+                        if (key) {
+                            input.value += key;
+                            Game.handleInput(input.value);
+                        } else if (action === 'backspace') {
+                            input.value = input.value.slice(0, -1);
+                            Game.handleInput(input.value);
+                        } else if (action === 'fire') {
+                            Game.triggerManualFire();
+                        }
+                    });
+                });
+            },
+            toggle() {
+                this.visible = !this.visible;
+                const vkb = document.getElementById('virtualKeyboard');
+                vkb.classList.toggle('hidden', !this.visible);
+                if (!this.visible) {
+                    document.getElementById('pinyinInput').focus();
+                }
+            }
+        };
+
+        /**
+         * 7. CHIBI WUXIA PANDA CANVAS RENDERER & GAMEPLAY ENGINE
+         * Đồ họa võ hiệp đêm trăng hoa đào tuyết rơi, nhân vật gấu trúc chibi phóng phi đao đón đầu mục tiêu.
+         */
+        const Game = {
+            canvas: null,
+            ctx: null,
+            width: 1280,
+            height: 720,
+            lastTime: 0,
+
+            // Trạng thái game: 'lobby' | 'playing' | 'paused' | 'summary'
+            state: 'lobby',
+
+            // Cấu hình trận đấu hiện tại
+            config: {
+                hsk: 'HSK1',
+                mode: 'stage',
+                stage: 1,
+                totalStages: 1,
+                difficulty: 'medium',
+                displayType: 'han_pin',
+                time60HeartRule: 'continue',
+                isRetryWrong: false
+            },
+
+            // Thông số độ khó & giới hạn mục tiêu theo cấp HSK
+            diffSettings: {
+                easy:   { speedMult: 0.72, spawnInterval: 2.5, maxTargetsBonus: 0 },
+                medium: { speedMult: 1.00, spawnInterval: 1.9, maxTargetsBonus: 1 },
+                hard:   { speedMult: 1.38, spawnInterval: 1.4, maxTargetsBonus: 2 }
+            },
+            hskBaseTargets: {
+                'HSK1': 2, 'HSK2': 2, 'HSK3': 3, 'HSK4': 3, 'HSK5': 4, 'HSK6': 4, 'HSK7-9': 5
+            },
+
+            // Dữ liệu từ vựng trong trận
+            wordPool: [],
+            spawnQueue: [],
+            activeTargets: [],
+            knives: [],
+            particles: [],
+            floatingTexts: [],
+
+            // Môi trường nền (sao, tuyết, cánh hoa đào)
+            stars: [],
+            snowflakes: [],
+            petals: [],
+
+            // Nhân vật Gấu trúc Chibi
+            panda: {
+                x: 0,
+                y: 0,
+                breathePhase: 0,
+                throwAnim: 0, // > 0 khi đang vung tay phóng phi đao
+                facingDir: 1
+            },
+
+            // Chỉ số trận đấu
+            score: 0,
+            hearts: 3,
+            combo: 0,
+            maxCombo: 0,
+            correctCount: 0,
+            wrongKeyCount: 0,
+            missedCount: 0,
+            correctCharsTyped: 0,
+            elapsedTime: 0,
+            remainingTime60: 60,
+            spawnTimer: 0,
+            wrongWordsMap: new Map(), // Lưu các từ bỏ lỡ hoặc gõ sai nhiều
+            pendingExactTarget: null, // Mục tiêu ngắn chờ Space/Enter khi trùng tiền tố
+
+            init() {
+                this.canvas = document.getElementById('gameCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.resizeCanvas();
+                window.addEventListener('resize', () => this.resizeCanvas());
+
+                this.initAmbientEnvironment();
+                this.bindInputEvents();
+
+                requestAnimationFrame((t) => this.loop(t));
+            },
+
+            resizeCanvas() {
+                const container = document.getElementById('app-container');
+                const rect = container.getBoundingClientRect();
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                this.width = rect.width;
+                this.height = rect.height;
+                this.canvas.width = this.width * dpr;
+                this.canvas.height = this.height * dpr;
+                this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                // Đặt vị trí võ sĩ gấu trúc ở phía dưới giữa màn hình
+                this.panda.x = this.width * 0.5;
+                this.panda.y = this.height - (VirtualKeyboard.visible && this.state === 'playing' ? 195 : 105);
+            },
+
+            initAmbientEnvironment() {
+                this.stars = Array.from({ length: 65 }, () => ({
+                    x: Math.random() * 1600,
+                    y: Math.random() * 450,
+                    r: Math.random() * 1.6 + 0.4,
+                    phase: Math.random() * Math.PI * 2
+                }));
+
+                this.snowflakes = Array.from({ length: 45 }, () => ({
+                    x: Math.random() * 1600,
+                    y: Math.random() * 900,
+                    r: Math.random() * 2.2 + 0.8,
+                    vy: Math.random() * 25 + 15,
+                    vx: Math.random() * 14 - 7
+                }));
+
+                this.petals = Array.from({ length: 24 }, () => ({
+                    x: Math.random() * 1600,
+                    y: Math.random() * 900,
+                    size: Math.random() * 6 + 4,
+                    vy: Math.random() * 32 + 18,
+                    vx: Math.random() * 35 + 12,
+                    rot: Math.random() * Math.PI * 2,
+                    vRot: (Math.random() - 0.5) * 3
+                }));
+            },
+
+            bindInputEvents() {
+                const input = document.getElementById('pinyinInput');
+                input.addEventListener('input', (e) => {
+                    this.handleInput(e.target.value);
+                });
+
+                input.addEventListener('keydown', (e) => {
+                    if (this.state !== 'playing') return;
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        this.triggerManualFire();
+                    }
+                });
+
+                // Phím tắt ESC để tạm dừng
+                window.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape' && (this.state === 'playing' || this.state === 'paused')) {
+                        this.togglePause();
+                    }
+                });
+            },
+
+            /**
+             * KHỞI TẠO TRẬN ĐẤU TỪ LOBBY HOẶC LUYỆN LẠI TỪ SAI
+             */
+            startFromLobby() {
+                const filtered = Lobby.getFilteredWords();
+                if (filtered.length === 0) return;
+
+                const totalStages = Math.ceil(filtered.length / Lobby.WORDS_PER_STAGE);
+                let pool = [];
+
+                if (Lobby.gameMode === 'stage') {
+                    const startIdx = (Lobby.selectedStage - 1) * Lobby.WORDS_PER_STAGE;
+                    pool = filtered.slice(startIdx, startIdx + Lobby.WORDS_PER_STAGE);
+                } else {
+                    pool = [...filtered];
+                }
+
+                this.startSession({
+                    hsk: Lobby.selectedHsk,
+                    mode: Lobby.gameMode,
+                    stage: Lobby.selectedStage,
+                    totalStages: totalStages,
+                    difficulty: Lobby.difficulty,
+                    displayType: Lobby.displayType,
+                    time60HeartRule: document.getElementById('time60HeartRule').value,
+                    isRetryWrong: false,
+                    words: pool
+                });
+            },
+
+            startSession(opts) {
+                AudioEngine.ensureAudioCtx();
+                this.config = opts;
+                this.wordPool = opts.words.map(w => ({
+                    ...w,
+                    variants: PinyinUtils.getAcceptedVariants(w.pinyin)
+                }));
+
+                // Trộn ngẫu nhiên hàng đợi sinh từ
+                this.spawnQueue = this.shuffleArray([...this.wordPool]);
+                this.activeTargets = [];
+                this.knives = [];
+                this.particles = [];
+                this.floatingTexts = [];
+
+                this.score = 0;
+                this.hearts = 3;
+                this.combo = 0;
+                this.maxCombo = 0;
+                this.correctCount = 0;
+                this.wrongKeyCount = 0;
+                this.missedCount = 0;
+                this.correctCharsTyped = 0;
+                this.elapsedTime = 0;
+                this.remainingTime60 = 60;
+                this.spawnTimer = 0.4;
+                this.wrongWordsMap.clear();
+                this.pendingExactTarget = null;
+
+                this.state = 'playing';
+                document.getElementById('lobbyScreen').classList.add('hidden');
+                document.getElementById('summaryScreen').classList.add('hidden');
+                document.getElementById('pauseOverlay').classList.add('hidden');
+                document.getElementById('gameHud').classList.remove('hidden');
+
+                const input = document.getElementById('pinyinInput');
+                input.value = '';
+                this.resizeCanvas();
+                if (!VirtualKeyboard.visible) input.focus();
+
+                this.updateHud();
+                // Sinh mục tiêu đầu tiên ngay lập tức
+                this.spawnNextTarget();
+            },
+
+            shuffleArray(arr) {
+                for (let i = arr.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [arr[i], arr[j]] = [arr[j], arr[i]];
+                }
+                return arr;
+            },
+
+            togglePause() {
+                if (this.state === 'playing') {
+                    this.state = 'paused';
+                    document.getElementById('pauseOverlay').classList.remove('hidden');
+                } else if (this.state === 'paused') {
+                    this.state = 'playing';
+                    document.getElementById('pauseOverlay').classList.add('hidden');
+                    this.lastTime = performance.now();
+                    if (!VirtualKeyboard.visible) document.getElementById('pinyinInput').focus();
+                }
+            },
+
+            restartCurrent() {
+                this.startSession({ ...this.config, words: this.wordPool });
+            },
+
+            nextStage() {
+                if (this.config.stage < this.config.totalStages) {
+                    Lobby.selectedStage = this.config.stage + 1;
+                    this.startFromLobby();
+                }
+            },
+
+            retryWrongWords() {
+                const wrongList = Array.from(this.wrongWordsMap.values());
+                if (wrongList.length === 0) return;
+                this.startSession({
+                    ...this.config,
+                    mode: 'stage',
+                    stage: 1,
+                    totalStages: 1,
+                    isRetryWrong: true,
+                    words: wrongList
+                });
+            },
+
+            quitToLobby() {
+                this.state = 'lobby';
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+                document.getElementById('gameHud').classList.add('hidden');
+                document.getElementById('pauseOverlay').classList.add('hidden');
+                document.getElementById('summaryScreen').classList.add('hidden');
+                document.getElementById('lobbyScreen').classList.remove('hidden');
+                Lobby.updateFilteredStats();
+            },
+
+            /**
+             * SINH CHỮ HÁN RƠI KHÔNG CHỒNG LẤN
+             */
+            spawnNextTarget() {
+                if (this.spawnQueue.length === 0) {
+                    if (this.config.mode === 'time60') {
+                        // Chế độ 60s nạp lại kho từ liên tục
+                        this.spawnQueue = this.shuffleArray([...this.wordPool]);
+                    } else {
+                        return;
+                    }
+                }
+
+                const maxConcurrent = (this.hskBaseTargets[this.config.hsk] || 2) +
+                                      this.diffSettings[this.config.difficulty].maxTargetsBonus;
+                if (this.activeTargets.length >= maxConcurrent) return;
+
+                const word = this.spawnQueue.shift();
+                const marginX = Math.max(95, this.width * 0.14);
+                const usableW = Math.max(200, this.width - marginX * 2);
+
+                // Tìm vị trí X không chồng lấn với các từ ở vùng trên màn hình
+                let candidateX = marginX + Math.random() * usableW;
+                for (let attempt = 0; attempt < 12; attempt++) {
+                    const testX = marginX + Math.random() * usableW;
+                    const overlap = this.activeTargets.some(t => !t.targeted && t.y < 170 && Math.abs(t.x - testX) < 135);
+                    if (!overlap) {
+                        candidateX = testX;
+                        break;
+                    }
+                }
+
+                // Tốc độ rơi cơ bản (px/giây) tăng nhẹ theo số chặng và độ khó
+                const stageBoost = 1 + (this.config.stage - 1) * 0.06;
+                const baseSpeed = (this.height / 14.5) * this.diffSettings[this.config.difficulty].speedMult * stageBoost;
+
+                this.activeTargets.push({
+                    uid: Math.random().toString(36).slice(2),
+                    word: word,
+                    x: candidateX,
+                    y: -35,
+                    vy: baseSpeed * (0.92 + Math.random() * 0.16),
+                    targeted: false, // Đã bị khóa mục tiêu bởi phi đao đang bay
+                    matchedPrefixLen: 0,
+                    shakeTimer: 0
+                });
+            },
+
+            /**
+             * XỬ LÝ NHẬP PINYIN & CƠ CHẾ TIỀN TỐ THÔNG MINH
+             */
+            handleInput(rawVal) {
+                if (this.state !== 'playing') return;
+                const typed = PinyinUtils.normalize(rawVal);
+
+                // Cập nhật highlight tiền tố cho tất cả mục tiêu đang rơi
+                this.activeTargets.forEach(t => {
+                    if (t.targeted) return;
+                    let bestMatch = 0;
+                    for (let v of t.word.variants) {
+                        if (typed.length > 0 && v.startsWith(typed)) {
+                            bestMatch = Math.max(bestMatch, typed.length);
+                        }
+                    }
+                    t.matchedPrefixLen = bestMatch;
+                });
+
+                this.pendingExactTarget = null;
+                this.updatePrefixHintUI(false);
+
+                if (!typed) return;
+
+                // Tìm tất cả mục tiêu chưa bị bắn mà khớp hoàn toàn với chuỗi đang gõ
+                const exactMatches = this.activeTargets
+                    .filter(t => !t.targeted && t.word.variants.includes(typed))
+                    .sort((a, b) => b.y - a.y); // Ưu tiên mục tiêu gần đáy nhất
+
+                // Tìm các mục tiêu dài hơn có chuỗi đang gõ là tiền tố thực sự (strict prefix)
+                const longerPrefixMatches = this.activeTargets
+                    .filter(t => !t.targeted && t.word.variants.some(v => v.startsWith(typed) && v.length > typed.length));
+
+                if (exactMatches.length > 0) {
+                    const targetToHit = exactMatches[0];
+                    if (longerPrefixMatches.length > 0) {
+                        // Có sự nhập nhằng tiền tố (vd: zhong vs zhongguo) -> chờ Space/Enter hoặc gõ tiếp
+                        this.pendingExactTarget = targetToHit;
+                        this.updatePrefixHintUI(true);
+                    } else {
+                        // Khớp duy nhất & hoàn chỉnh -> Phóng phi đao ngay lập tức!
+                        this.fireKnifeAt(targetToHit, typed);
+                    }
+                    return;
+                }
+
+                // Kiểm tra xem chuỗi đang gõ có phải tiền tố hợp lệ của ít nhất 1 mục tiêu không
+                const anyValidPrefix = this.activeTargets.some(
+                    t => !t.targeted && t.word.variants.some(v => v.startsWith(typed))
+                );
+
+                if (!anyValidPrefix) {
+                    // Gõ sai ký tự! Rung khung nhập và ghi nhận lỗi
+                    this.wrongKeyCount++;
+                    const wrapper = document.getElementById('inputWrapper');
+                    wrapper.classList.remove('animate-shake');
+                    void wrapper.offsetWidth;
+                    wrapper.classList.add('animate-shake');
+
+                    // Đánh dấu các mục tiêu gần đáy vào danh sách cần ôn nếu sai nhiều
+                    const lowest = [...this.activeTargets].filter(t => !t.targeted).sort((a, b) => b.y - a.y)[0];
+                    if (lowest) {
+                        this.wrongWordsMap.set(lowest.word.id, lowest.word);
+                    }
+                }
+            },
+
+            triggerManualFire() {
+                if (this.state !== 'playing') return;
+                const input = document.getElementById('pinyinInput');
+                const typed = PinyinUtils.normalize(input.value);
+                if (!typed) return;
+
+                if (this.pendingExactTarget && !this.pendingExactTarget.targeted) {
+                    this.fireKnifeAt(this.pendingExactTarget, typed);
+                    return;
+                }
+
+                const exactMatches = this.activeTargets
+                    .filter(t => !t.targeted && t.word.variants.includes(typed))
+                    .sort((a, b) => b.y - a.y);
+
+                if (exactMatches.length > 0) {
+                    this.fireKnifeAt(exactMatches[0], typed);
+                }
+            },
+
+            updatePrefixHintUI(show) {
+                document.getElementById('prefixHintBanner').classList.toggle('hidden', !show);
+                document.getElementById('manualFireBtn').classList.toggle('hidden', !show);
+            },
+
+            /**
+             * PHÓNG PHI ĐAO ĐÓN ĐẦU MỤC TIÊU ĐANG DI CHUYỂN
+             */
+            fireKnifeAt(target, typedStr) {
+                target.targeted = true;
+                this.pendingExactTarget = null;
+                this.updatePrefixHintUI(false);
+
+                // Xóa ô nhập ngay để người chơi gõ từ tiếp theo liền mạch
+                const input = document.getElementById('pinyinInput');
+                input.value = '';
+                this.activeTargets.forEach(t => t.matchedPrefixLen = 0);
+
+                // Kích hoạt hoạt ảnh gấu trúc vung tay
+                this.panda.throwAnim = 1.0;
+                this.panda.facingDir = target.x >= this.panda.x ? 1 : -1;
+                AudioEngine.playThrowSfx();
+
+                // Tính toán điểm đón đầu (Intercept prediction)
+                const startX = this.panda.x + this.panda.facingDir * 24;
+                const startY = this.panda.y - 36;
+                const knifeSpeed = Math.max(1050, this.height * 1.65);
+
+                const dx = target.x - startX;
+                const dy = target.y - startY;
+                const dist = Math.hypot(dx, dy);
+                const flightTime = dist / knifeSpeed;
+
+                const predictedY = target.y + target.vy * flightTime;
+                const angle = Math.atan2(predictedY - startY, target.x - startX);
+
+                this.knives.push({
+                    x: startX,
+                    y: startY,
+                    vx: Math.cos(angle) * knifeSpeed,
+                    vy: Math.sin(angle) * knifeSpeed,
+                    angle: angle,
+                    target: target,
+                    typedLen: typedStr.length,
+                    trail: []
+                });
+            },
+
+            /**
+             * XỬ LÝ KHI PHI ĐAO TRÚNG CHỮ HÁN
+             */
+            onKnifeHit(knife) {
+                const target = knife.target;
+                const idx = this.activeTargets.indexOf(target);
+                if (idx === -1) return; // Đã xử lý rồi, chống cộng điểm 2 lần
+
+                this.activeTargets.splice(idx, 1);
+
+                // Cập nhật điểm, combo & tốc độ gõ
+                this.correctCount++;
+                this.correctCharsTyped += knife.typedLen;
+                this.combo++;
+                if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+
+                let earned = 10;
+                let bonusLabel = 'Chính xác! +10';
+
+                if (this.combo === 3) {
+                    earned += 10;
+                    bonusLabel = 'Combo x3! +20';
+                } else if (this.combo === 5) {
+                    earned += 20;
+                    bonusLabel = 'Combo x5! +30';
+                } else if (this.combo >= 10 && this.combo % 5 === 0) {
+                    earned += 50;
+                    bonusLabel = `Siêu tốc x${this.combo}! +60`;
+                } else if (this.combo > 3) {
+                    bonusLabel = `Combo x${this.combo}! +10`;
+                }
+
+                this.score += earned;
+
+                // Hiệu ứng hạt nổ & chữ nổi
+                this.spawnHitParticles(target.x, target.y);
+                this.floatingTexts.push({
+                    x: target.x,
+                    y: target.y - 15,
+                    text: bonusLabel,
+                    color: this.combo >= 5 ? '#fbbf24' : '#6ee7b7',
+                    life: 1.0
+                });
+
+                AudioEngine.playHitSfx(this.combo);
+                // BẮT BUỘC: Phát âm tiếng Trung chuẩn khi tiêu diệt từ
+                AudioEngine.speakChinese(target.word.hanzi);
+
+                this.updateHud();
+                this.checkStageCompletion();
+            },
+
+            /**
+             * XỬ LÝ KHI CHỮ HÁN RƠI CHẠM ĐÁY
+             */
+            onTargetMissed(target) {
+                this.missedCount++;
+                this.combo = 0;
+                this.wrongWordsMap.set(target.word.id, target.word);
+
+                // BẮT BUỘC: Phát âm từ vựng khi chạm đáy để học viên ghi nhớ
+                AudioEngine.speakChinese(target.word.hanzi);
+                AudioEngine.playMissSfx();
+
+                this.floatingTexts.push({
+                    x: target.x,
+                    y: this.height - 130,
+                    text: `Bỏ lỡ: ${target.word.hanzi} (${target.word.pinyin})`,
+                    color: '#fda4af',
+                    life: 1.2
+                });
+
+                if (this.config.mode === 'time60' && this.config.time60HeartRule === 'continue') {
+                    this.score = Math.max(0, this.score - 10);
+                    this.updateHud();
+                    return;
+                }
+
+                this.hearts = Math.max(0, this.hearts - 1);
+                this.updateHud();
+
+                if (this.hearts <= 0) {
+                    this.endSession(false);
+                } else {
+                    this.checkStageCompletion();
+                }
+            },
+
+            checkStageCompletion() {
+                if (this.config.mode === 'stage') {
+                    if (this.spawnQueue.length === 0 && this.activeTargets.length === 0 && this.hearts > 0) {
+                        this.endSession(true);
+                    }
+                }
+            },
+
+            /**
+             * KẾT THÚC TRẬN ĐẤU & LƯU THÀNH TÍCH
+             */
+            endSession(isVictory) {
+                this.state = 'summary';
+                document.getElementById('gameHud').classList.add('hidden');
+                document.getElementById('pauseOverlay').classList.add('hidden');
+
+                const minutes = Math.max(0.08, this.elapsedTime / 60);
+                const cpm = Math.round(this.correctCharsTyped / minutes);
+                const totalAttempts = this.correctCount + this.wrongKeyCount + this.missedCount;
+                const accuracy = totalAttempts > 0 ? Math.round((this.correctCount / totalAttempts) * 100) : 100;
+
+                // Lưu tiến độ & kỷ lục nếu không phải trận luyện từ sai
+                const stats = Storage.getStats();
+                if (!this.config.isRetryWrong) {
+                    if (this.score > (stats.highScores[this.config.hsk] || 0)) {
+                        stats.highScores[this.config.hsk] = this.score;
+                    }
+                    if (cpm > (stats.bestCpm[this.config.hsk] || 0)) {
+                        stats.bestCpm[this.config.hsk] = cpm;
+                    }
+                    if (isVictory && this.config.mode === 'stage') {
+                        const currentUnlocked = stats.unlockedStages[this.config.hsk] || 1;
+                        if (this.config.stage >= currentUnlocked && this.config.stage < this.config.totalStages) {
+                            stats.unlockedStages[this.config.hsk] = this.config.stage + 1;
+                        }
+                    }
+                    Storage.saveStats(stats);
+
+                }
+
+                // Hiển thị màn hình Tổng kết
+                const badge = document.getElementById('sumStatusBadge');
+                const title = document.getElementById('sumTitle');
+                if (this.config.mode === 'time60') {
+                    badge.textContent = 'Hết 60 giây';
+                    badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase bg-amber-500/20 text-amber-300 border border-amber-500/40';
+                    title.textContent = 'HOÀN THÀNH THỬ THÁCH TỐC ĐỘ';
+                } else if (isVictory) {
+                    badge.textContent = 'Chiến thắng';
+                    badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+                    title.textContent = `VƯỢT ẢI CHẶNG ${this.config.stage} THÀNH CÔNG!`;
+                } else {
+                    badge.textContent = 'Thất bại';
+                    badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase bg-rose-500/20 text-rose-300 border border-rose-500/40';
+                    title.textContent = 'HẾT SINH LỰC – CỐ GẮNG LẦN SAU!';
+                }
+
+                document.getElementById('sumMeta').textContent =
+                    `${this.config.hsk} • ${this.config.mode === 'stage' ? `Chặng ${this.config.stage}/${this.config.totalStages}` : 'Thử thách 60s'}`;
+                const leaderboardSaveStatus = document.getElementById('leaderboardSaveStatus');
+                if (this.config.isRetryWrong) {
+                    leaderboardSaveStatus.dataset.state = 'skipped';
+                    leaderboardSaveStatus.textContent = 'Lượt luyện lại không tính điểm xếp hạng.';
+                } else {
+                    leaderboardSaveStatus.dataset.state = 'loading';
+                    leaderboardSaveStatus.textContent = 'Đang lưu điểm vào bảng xếp hạng...';
+                    void Leaderboard.saveScore({
+                        hsk: this.config.hsk,
+                        mode: this.config.mode,
+                        score: this.score,
+                        cpm
+                    });
+                }
+
+                document.getElementById('sumScore').textContent = this.score;
+                document.getElementById('sumCorrect').textContent = this.correctCount;
+                document.getElementById('sumWrongKey').textContent = this.wrongKeyCount;
+                document.getElementById('sumMissed').textContent = this.missedCount;
+                document.getElementById('sumAccuracy').textContent = `${accuracy}%`;
+                document.getElementById('sumMaxCombo').textContent = this.maxCombo;
+                document.getElementById('sumCpm').textContent = cpm;
+
+                // Render danh sách từ cần ôn
+                const wrongWords = Array.from(this.wrongWordsMap.values());
+                document.getElementById('reviewCount').textContent = wrongWords.length;
+                const listEl = document.getElementById('reviewWordsList');
+
+                if (wrongWords.length === 0) {
+                    listEl.innerHTML = `<div class="text-center text-emerald-400 text-xs sm:text-sm py-8 font-semibold">
+                        <i class="fa-solid fa-crown text-amber-400 mr-1.5"></i> Tuyệt vời! Bạn không bỏ lỡ hay gõ sai từ nào!
+                    </div>`;
+                } else {
+                    listEl.innerHTML = wrongWords.map(w => `
+                        <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2">
+                            <div class="flex items-center gap-3">
+                                <span class="font-cn text-lg font-bold text-white">${w.hanzi}</span>
+                                <span class="text-xs font-bold text-pink-300">${w.pinyin}</span>
+                                <span class="text-xs text-slate-300">– ${w.meaning}</span>
+                            </div>
+                            <button onclick="AudioEngine.speakChinese('${w.hanzi}', true)" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-pink-600 text-pink-300 hover:text-white flex items-center justify-center transition" title="Nghe phát âm">
+                                <i class="fa-solid fa-volume-high text-xs"></i>
+                            </button>
+                        </div>
+                    `).join('');
+                }
+
+                document.getElementById('btnRetryWrong').classList.toggle('hidden', wrongWords.length === 0);
+                const canNext = isVictory && this.config.mode === 'stage' && !this.config.isRetryWrong && this.config.stage < this.config.totalStages;
+                document.getElementById('btnNextStage').classList.toggle('hidden', !canNext);
+
+                document.getElementById('summaryScreen').classList.remove('hidden');
+            },
+
+            updateHud() {
+                document.getElementById('hudScore').textContent = this.score;
+
+                const comboBadge = document.getElementById('hudComboBadge');
+                if (this.combo >= 2) {
+                    comboBadge.classList.remove('hidden');
+                    comboBadge.textContent = `Combo x${this.combo}`;
+                } else {
+                    comboBadge.classList.add('hidden');
+                }
+
+                document.getElementById('hudLevelBadge').textContent = this.config.hsk;
+                const diffLabels = { easy: 'Dễ', medium: 'Vừa', hard: 'Khó' };
+                document.getElementById('hudDiffBadge').textContent = diffLabels[this.config.difficulty];
+
+                if (this.config.mode === 'stage') {
+                    document.getElementById('hudStageOrTimer').textContent = `Chặng ${this.config.stage}/${this.config.totalStages}`;
+                    const total = this.wordPool.length;
+                    const done = this.correctCount + this.missedCount;
+                    document.getElementById('hudProgressText').textContent = `${done}/${total}`;
+                    document.getElementById('hudProgressBar').style.width = `${total > 0 ? (done / total) * 100 : 0}%`;
+                } else {
+                    const sec = Math.max(0, Math.ceil(this.remainingTime60));
+                    document.getElementById('hudStageOrTimer').textContent = `Thời gian: ${sec}s`;
+                    document.getElementById('hudProgressText').textContent = `Đã diệt: ${this.correctCount}`;
+                    document.getElementById('hudProgressBar').style.width = `${(this.remainingTime60 / 60) * 100}%`;
+                }
+
+                // Cập nhật 3 trái tim
+                const heartsContainer = document.getElementById('hudHearts');
+                let heartsHtml = '';
+                for (let i = 1; i <= 3; i++) {
+                    if (i <= this.hearts) {
+                        heartsHtml += `<i class="fa-solid fa-heart text-rose-500 text-base sm:text-lg drop-shadow"></i>`;
+                    } else {
+                        heartsHtml += `<i class="fa-solid fa-heart text-slate-700 text-base sm:text-lg scale-90"></i>`;
+                    }
+                }
+                heartsContainer.innerHTML = heartsHtml;
+            },
+
+            spawnHitParticles(x, y) {
+                const wardrobe = Storage.getWardrobe();
+                const palette = wardrobe.effect === 'lightning'
+                    ? ['#38bdf8', '#e0f2fe', '#818cf8']
+                    : wardrobe.effect === 'fire'
+                    ? ['#fb923c', '#facc15', '#ef4444']
+                    : ['#f472b6', '#fbcfe8', '#ffffff'];
+
+                for (let i = 0; i < 22; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = Math.random() * 190 + 60;
+                    this.particles.push({
+                        x: x,
+                        y: y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        size: Math.random() * 4.5 + 2,
+                        color: palette[i % palette.length],
+                        life: 1.0
+                    });
+                }
+            },
+
+            /**
+             * MAIN GAME LOOP (UPDATE & RENDER)
+             */
+            loop(now) {
+                const dt = Math.min(0.05, (now - this.lastTime) / 1000 || 0.016);
+                this.lastTime = now;
+
+                if (this.state === 'playing') {
+                    this.updateGameplay(dt);
+                }
+                this.updateAmbient(dt);
+                this.render();
+
+                requestAnimationFrame((t) => this.loop(t));
+            },
+
+            updateAmbient(dt) {
+                this.panda.breathePhase += dt * 3.2;
+                if (this.panda.throwAnim > 0) {
+                    this.panda.throwAnim = Math.max(0, this.panda.throwAnim - dt * 4.5);
+                }
+
+                // Tuyết rơi nhẹ
+                for (let s of this.snowflakes) {
+                    s.y += s.vy * dt;
+                    s.x += s.vx * dt;
+                    if (s.y > this.height) { s.y = -5; s.x = Math.random() * this.width; }
+                    if (s.x > this.width) s.x = 0;
+                    if (s.x < 0) s.x = this.width;
+                }
+
+                // Cánh hoa đào bay chéo
+                for (let p of this.petals) {
+                    p.y += p.vy * dt;
+                    p.x += p.vx * dt;
+                    p.rot += p.vRot * dt;
+                    if (p.y > this.height || p.x > this.width) {
+                        p.y = -10;
+                        p.x = Math.random() * this.width * 0.85;
+                    }
+                }
+            },
+
+            updateGameplay(dt) {
+                this.elapsedTime += dt;
+
+                if (this.config.mode === 'time60') {
+                    this.remainingTime60 -= dt;
+                    this.updateHud();
+                    if (this.remainingTime60 <= 0) {
+                        this.endSession(true);
+                        return;
+                    }
+                }
+
+                // Sinh mục tiêu định kỳ
+                this.spawnTimer -= dt;
+                if (this.spawnTimer <= 0) {
+                    this.spawnNextTarget();
+                    this.spawnTimer = this.diffSettings[this.config.difficulty].spawnInterval;
+                }
+
+                // Cập nhật vị trí các chữ Hán rơi
+                const groundY = this.height - (VirtualKeyboard.visible ? 195 : 95);
+                for (let i = this.activeTargets.length - 1; i >= 0; i--) {
+                    const t = this.activeTargets[i];
+                    t.y += t.vy * dt;
+
+                    // Chỉ tính chạm đáy nếu chưa bị phi đao khóa mục tiêu
+                    if (!t.targeted && t.y >= groundY) {
+                        this.activeTargets.splice(i, 1);
+                        this.onTargetMissed(t);
+                        if (this.state !== 'playing') return;
+                    }
+                }
+
+                // Cập nhật quỹ đạo phi đao bay
+                for (let i = this.knives.length - 1; i >= 0; i--) {
+                    const k = this.knives[i];
+                    k.trail.push({ x: k.x, y: k.y });
+                    if (k.trail.length > 7) k.trail.shift();
+
+                    // Tự điều chỉnh hướng nhẹ bám theo mục tiêu
+                    if (this.activeTargets.includes(k.target)) {
+                        const dx = k.target.x - k.x;
+                        const dy = k.target.y - k.y;
+                        const dist = Math.hypot(dx, dy);
+                        const speed = Math.hypot(k.vx, k.vy);
+                        if (dist < 32) {
+                            this.knives.splice(i, 1);
+                            this.onKnifeHit(k);
+                            continue;
+                        }
+                        k.angle = Math.atan2(dy, dx);
+                        k.vx = Math.cos(k.angle) * speed;
+                        k.vy = Math.sin(k.angle) * speed;
+                    }
+
+                    k.x += k.vx * dt;
+                    k.y += k.vy * dt;
+
+                    if (k.y < -60 || k.x < -60 || k.x > this.width + 60) {
+                        this.knives.splice(i, 1);
+                    }
+                }
+
+                // Cập nhật hạt sáng & điểm nổi
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const p = this.particles[i];
+                    p.x += p.vx * dt;
+                    p.y += p.vy * dt;
+                    p.life -= dt * 2.2;
+                    if (p.life <= 0) this.particles.splice(i, 1);
+                }
+
+                for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+                    const ft = this.floatingTexts[i];
+                    ft.y -= 42 * dt;
+                    ft.life -= dt * 1.05;
+                    if (ft.life <= 0) this.floatingTexts.splice(i, 1);
+                }
+            },
+
+            /**
+             * VẼ TOÀN BỘ KHUNG CẢNH VÕ HIỆP CHIBI TRÊN CANVAS
+             */
+            renderLobbyArena(ctx, width, height) {
+                const app = document.getElementById('app-container');
+                const arena = document.querySelector('.lobby-arena');
+                if (!app || !arena) return;
+
+                const appRect = app.getBoundingClientRect();
+                const arenaRect = arena.getBoundingClientRect();
+                const left = arenaRect.left - appRect.left;
+                const top = arenaRect.top - appRect.top;
+                const arenaWidth = arenaRect.width;
+                const arenaHeight = arenaRect.height;
+
+                const sky = ctx.createLinearGradient(0, 0, 0, height);
+                sky.addColorStop(0, '#070c18');
+                sky.addColorStop(1, '#111a2b');
+                ctx.fillStyle = sky;
+                ctx.fillRect(0, 0, width, height);
+
+                for (const star of this.stars) {
+                    const alpha = 0.25 + 0.55 * Math.abs(Math.sin(this.panda.breathePhase * 0.5 + star.phase));
+                    ctx.fillStyle = `rgba(225, 232, 242, ${alpha})`;
+                    ctx.beginPath();
+                    ctx.arc(star.x % width, star.y % (height * 0.5), star.r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(left, top, arenaWidth, arenaHeight);
+                ctx.clip();
+                ctx.translate(left, top);
+
+                const moonX = arenaWidth * 0.78;
+                const moonY = arenaHeight * 0.25;
+                const moonRadius = Math.min(arenaWidth, arenaHeight) * 0.18;
+                const moonGlow = ctx.createRadialGradient(moonX, moonY, moonRadius * 0.3, moonX, moonY, moonRadius * 2.4);
+                moonGlow.addColorStop(0, 'rgba(231, 184, 92, 0.25)');
+                moonGlow.addColorStop(1, 'rgba(231, 184, 92, 0)');
+                ctx.fillStyle = moonGlow;
+                ctx.fillRect(0, 0, arenaWidth, arenaHeight);
+                ctx.fillStyle = '#d7bd83';
+                ctx.beginPath();
+                ctx.arc(moonX, moonY, moonRadius, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#101a2b';
+                ctx.beginPath();
+                ctx.moveTo(0, arenaHeight);
+                ctx.lineTo(0, arenaHeight * 0.69);
+                ctx.quadraticCurveTo(arenaWidth * 0.2, arenaHeight * 0.5, arenaWidth * 0.43, arenaHeight * 0.7);
+                ctx.quadraticCurveTo(arenaWidth * 0.68, arenaHeight * 0.53, arenaWidth, arenaHeight * 0.69);
+                ctx.lineTo(arenaWidth, arenaHeight);
+                ctx.fill();
+
+                ctx.fillStyle = '#18243b';
+                ctx.beginPath();
+                ctx.moveTo(0, arenaHeight);
+                ctx.quadraticCurveTo(arenaWidth * 0.25, arenaHeight * 0.73, arenaWidth * 0.52, arenaHeight * 0.84);
+                ctx.quadraticCurveTo(arenaWidth * 0.78, arenaHeight * 0.72, arenaWidth, arenaHeight * 0.81);
+                ctx.lineTo(arenaWidth, arenaHeight);
+                ctx.fill();
+
+                const groundY = arenaHeight * 0.84;
+                const ground = ctx.createLinearGradient(0, groundY, 0, arenaHeight);
+                ground.addColorStop(0, '#273244');
+                ground.addColorStop(1, '#111722');
+                ctx.fillStyle = ground;
+                ctx.beginPath();
+                ctx.moveTo(0, groundY + 6);
+                ctx.quadraticCurveTo(arenaWidth * 0.5, groundY - 5, arenaWidth, groundY + 5);
+                ctx.lineTo(arenaWidth, arenaHeight);
+                ctx.lineTo(0, arenaHeight);
+                ctx.fill();
+
+                for (const flake of this.snowflakes) {
+                    ctx.fillStyle = 'rgba(237, 240, 245, 0.48)';
+                    ctx.beginPath();
+                    ctx.arc(flake.x % arenaWidth, flake.y % arenaHeight, flake.r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                for (const petal of this.petals) {
+                    ctx.save();
+                    ctx.translate(petal.x % arenaWidth, petal.y % arenaHeight);
+                    ctx.rotate(petal.rot);
+                    ctx.fillStyle = 'rgba(157, 37, 51, 0.72)';
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, petal.size, petal.size * 0.55, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                this.drawChibiPanda(ctx, arenaWidth * 0.24, arenaHeight - 49);
+                ctx.restore();
+            },
+
+            render() {
+                const ctx = this.ctx;
+                const w = this.width;
+                const h = this.height;
+
+                if (this.state === 'lobby') {
+                    this.renderLobbyArena(ctx, w, h);
+                    return;
+                }
+
+                // 1. Bầu trời đêm xanh đen gradient
+                const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
+                skyGrad.addColorStop(0, '#040711');
+                skyGrad.addColorStop(0.55, '#0b142c');
+                skyGrad.addColorStop(1, '#141e3c');
+                ctx.fillStyle = skyGrad;
+                ctx.fillRect(0, 0, w, h);
+
+                // 2. Ngôi sao lấp lánh
+                for (let s of this.stars) {
+                    const alpha = 0.35 + 0.65 * Math.abs(Math.sin(this.panda.breathePhase * 0.5 + s.phase));
+                    ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+                    ctx.beginPath();
+                    ctx.arc(s.x % w, s.y % (h * 0.65), s.r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // 3. Mặt trăng tròn lớn phát sáng
+                const moonX = w * 0.82;
+                const moonY = h * 0.18;
+                const moonR = Math.min(w, h) * 0.095;
+                const moonGlow = ctx.createRadialGradient(moonX, moonY, moonR * 0.4, moonX, moonY, moonR * 2.8);
+                moonGlow.addColorStop(0, 'rgba(254, 243, 199, 0.35)');
+                moonGlow.addColorStop(1, 'rgba(254, 243, 199, 0)');
+                ctx.fillStyle = moonGlow;
+                ctx.beginPath();
+                ctx.arc(moonX, moonY, moonR * 2.8, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#fef9c3';
+                ctx.beginPath();
+                ctx.arc(moonX, moonY, moonR, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 4. Dãy núi xa mờ ảo phong cách thủy mặc
+                ctx.fillStyle = 'rgba(15, 23, 48, 0.75)';
+                ctx.beginPath();
+                ctx.moveTo(0, h);
+                ctx.lineTo(0, h * 0.72);
+                ctx.quadraticCurveTo(w * 0.22, h * 0.54, w * 0.48, h * 0.72);
+                ctx.quadraticCurveTo(w * 0.75, h * 0.52, w, h * 0.68);
+                ctx.lineTo(w, h);
+                ctx.fill();
+
+                // 5. Cây hoa đào ở góc dưới bên trái
+                this.drawSakuraTree(ctx, w * 0.08, h - 55, Math.min(w, h) * 0.24);
+
+                // 6. Mặt đất phủ tuyết trắng ở phía dưới
+                const snowGroundY = h - 62;
+                const groundGrad = ctx.createLinearGradient(0, snowGroundY, 0, h);
+                groundGrad.addColorStop(0, '#e2e8f0');
+                groundGrad.addColorStop(1, '#94a3b8');
+                ctx.fillStyle = groundGrad;
+                ctx.beginPath();
+                ctx.moveTo(0, snowGroundY + 12);
+                ctx.quadraticCurveTo(w * 0.5, snowGroundY - 12, w, snowGroundY + 10);
+                ctx.lineTo(w, h);
+                ctx.lineTo(0, h);
+                ctx.fill();
+
+                // 7. Tuyết rơi nhẹ
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+                for (let s of this.snowflakes) {
+                    ctx.beginPath();
+                    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // 8. Nhân vật Võ sĩ Gấu Trúc Chibi
+                this.drawChibiPanda(ctx, this.panda.x, h - 68);
+
+                // 9. Vẽ các chữ Hán đang rơi
+                if (this.state === 'playing' || this.state === 'paused') {
+                    for (let t of this.activeTargets) {
+                        this.drawFallingTarget(ctx, t);
+                    }
+                }
+
+                // 10. Vẽ Phi đao đang bay
+                for (let k of this.knives) {
+                    this.drawThrowingKnife(ctx, k);
+                }
+
+                // 11. Hạt nổ & điểm nổi
+                for (let p of this.particles) {
+                    ctx.globalAlpha = Math.max(0, p.life);
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.globalAlpha = 1;
+
+                for (let ft of this.floatingTexts) {
+                    ctx.globalAlpha = Math.max(0, ft.life);
+                    ctx.font = 'bold 18px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = '#000000';
+                    ctx.fillText(ft.text, ft.x + 1.5, ft.y + 1.5);
+                    ctx.fillStyle = ft.color;
+                    ctx.fillText(ft.text, ft.x, ft.y);
+                }
+                ctx.globalAlpha = 1;
+
+                // 12. Cánh hoa đào hồng bay lơ lửng
+                for (let p of this.petals) {
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate(p.rot);
+                    ctx.fillStyle = 'rgba(244, 114, 182, 0.85)';
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, p.size, p.size * 0.55, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            },
+
+            drawSakuraTree(ctx, baseX, baseY, scale) {
+                ctx.save();
+                // Thân cây nâu sẫm
+                ctx.strokeStyle = '#2e1a16';
+                ctx.lineWidth = Math.max(6, scale * 0.08);
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(baseX, baseY + 15);
+                ctx.quadraticCurveTo(baseX - scale * 0.1, baseY - scale * 0.5, baseX + scale * 0.25, baseY - scale * 0.85);
+                ctx.stroke();
+
+                // Tán hoa đào hồng rực rỡ
+                const blooms = [
+                    { dx: 0.22, dy: -0.85, r: 0.34, c: '#f472b6' },
+                    { dx: -0.05, dy: -0.72, r: 0.28, c: '#fb7185' },
+                    { dx: 0.45, dy: -0.70, r: 0.26, c: '#f9a8d4' }
+                ];
+                for (let b of blooms) {
+                    ctx.fillStyle = b.c;
+                    ctx.beginPath();
+                    ctx.arc(baseX + scale * b.dx, baseY + scale * b.dy, scale * b.r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            },
+
+            drawChibiPanda(ctx, x, y) {
+                const wardrobe = Storage.getWardrobe();
+                const bob = Math.sin(this.panda.breathePhase) * 2.5;
+                const throwOffset = this.panda.throwAnim * 10;
+
+                const outfitColors = {
+                    crimson: '#e11d48',
+                    indigo: '#4f46e5',
+                    emerald: '#059669'
+                };
+                const hatColors = {
+                    bamboo: '#d97706',
+                    shadow: '#334155',
+                    gold: '#eab308'
+                };
+
+                ctx.save();
+                ctx.translate(x, y + bob);
+
+                // Bóng dưới chân trên tuyết
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+                ctx.beginPath();
+                ctx.ellipse(0, 8, 28, 7, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Thân võ sĩ (Áo võ hiệp)
+                ctx.fillStyle = outfitColors[wardrobe.outfit] || '#e11d48';
+                ctx.beginPath();
+                ctx.roundRect(-20, -34, 40, 36, 12);
+                ctx.fill();
+
+                // Đai lưng vàng
+                ctx.fillStyle = '#fbbf24';
+                ctx.fillRect(-20, -16, 40, 5);
+
+                // Đầu gấu trúc tròn trắng
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(0, -48, 22, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Hai tai đen
+                ctx.fillStyle = '#1e293b';
+                ctx.beginPath();
+                ctx.arc(-16, -65, 7, 0, Math.PI * 2);
+                ctx.arc(16, -65, 7, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Quầng mắt gấu trúc
+                ctx.beginPath();
+                ctx.ellipse(-8, -48, 5.5, 4, -0.25, 0, Math.PI * 2);
+                ctx.ellipse(8, -48, 5.5, 4, 0.25, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Con ngươi sáng
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(-7, -49, 1.8, 0, Math.PI * 2);
+                ctx.arc(7, -49, 1.8, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Nón tre võ hiệp (Conical Bamboo Hat)
+                ctx.fillStyle = hatColors[wardrobe.hat] || '#d97706';
+                ctx.beginPath();
+                ctx.moveTo(-34, -58);
+                ctx.lineTo(0, -78);
+                ctx.lineTo(34, -58);
+                ctx.closePath();
+                ctx.fill();
+                ctx.strokeStyle = '#fef3c7';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                // Tay cầm phi đao (Vung lên khi phóng)
+                const armX = this.panda.facingDir * (22 + throwOffset * 0.5);
+                const armY = -26 - throwOffset;
+                ctx.fillStyle = '#1e293b';
+                ctx.beginPath();
+                ctx.arc(armX, armY, 7, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Phi đao trên tay khi chưa phóng
+                if (this.panda.throwAnim <= 0.2) {
+                    ctx.save();
+                    ctx.translate(armX + this.panda.facingDir * 8, armY - 6);
+                    ctx.rotate(-Math.PI / 4);
+                    ctx.fillStyle = '#e2e8f0';
+                    ctx.beginPath();
+                    ctx.moveTo(0, -10);
+                    ctx.lineTo(4, 4);
+                    ctx.lineTo(-4, 4);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                ctx.restore();
+            },
+
+            drawFallingTarget(ctx, t) {
+                const mode = this.config.displayType;
+                const isTargeted = t.targeted;
+                const hasPrefix = t.matchedPrefixLen > 0;
+
+                ctx.save();
+                ctx.translate(t.x, t.y);
+
+                // Hiệu ứng hào quang xung quanh chữ Hán
+                ctx.shadowColor = isTargeted ? '#fbbf24' : (hasPrefix ? '#f472b6' : 'rgba(147, 197, 253, 0.85)');
+                ctx.shadowBlur = isTargeted ? 24 : (hasPrefix ? 18 : 12);
+
+                // Pinyin phía trên (khi chọn chế độ han_pin hoặc pin)
+                if (mode === 'han_pin' || mode === 'pin') {
+                    const pyText = t.word.pinyin;
+                    ctx.font = '700 17px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    const yOffset = mode === 'pin' ? 6 : -26;
+
+                    // Nền pill mờ sau Pinyin để dễ đọc
+                    const textW = ctx.measureText(pyText).width + 16;
+                    ctx.fillStyle = hasPrefix ? 'rgba(219, 39, 119, 0.85)' : 'rgba(15, 23, 42, 0.75)';
+                    ctx.beginPath();
+                    ctx.roundRect(-textW / 2, yOffset - 15, textW, 21, 8);
+                    ctx.fill();
+
+                    ctx.fillStyle = hasPrefix ? '#fde047' : '#f9a8d4';
+                    ctx.fillText(pyText, 0, yOffset);
+                }
+
+                // Chữ Hán chính (khi chọn chế độ han_pin hoặc han)
+                if (mode === 'han_pin' || mode === 'han') {
+                    ctx.font = '900 36px "Noto Sans SC", sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = isTargeted ? '#fde047' : (hasPrefix ? '#fbcfe8' : '#ffffff');
+                    ctx.fillText(t.word.hanzi, 0, 12);
+                }
+
+                // Nghĩa tiếng Việt (khi chọn chế độ meaning)
+                if (mode === 'meaning') {
+                    ctx.font = '800 22px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    const mText = t.word.meaning;
+                    const boxW = ctx.measureText(mText).width + 24;
+                    ctx.fillStyle = hasPrefix ? 'rgba(219, 39, 119, 0.85)' : 'rgba(15, 23, 42, 0.85)';
+                    ctx.beginPath();
+                    ctx.roundRect(-boxW / 2, -16, boxW, 34, 12);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillText(mText, 0, 8);
+                }
+
+                ctx.restore();
+            },
+
+            drawThrowingKnife(ctx, k) {
+                const wardrobe = Storage.getWardrobe();
+                const bladeColors = {
+                    silver: '#f8fafc',
+                    jade: '#34d399',
+                    flame: '#fb923c'
+                };
+                const color = bladeColors[wardrobe.blade] || '#f8fafc';
+
+                // Vệt sáng chuyển động nhanh (Motion Trail)
+                if (k.trail.length > 1) {
+                    ctx.save();
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = 4;
+                    ctx.globalAlpha = 0.45;
+                    ctx.beginPath();
+                    ctx.moveTo(k.trail[0].x, k.trail[0].y);
+                    for (let pt of k.trail) ctx.lineTo(pt.x, pt.y);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // Thân phi đao
+                ctx.save();
+                ctx.translate(k.x, k.y);
+                ctx.rotate(k.angle);
+                ctx.shadowColor = color;
+                ctx.shadowBlur = 14;
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                ctx.moveTo(18, 0);
+                ctx.lineTo(-8, -5);
+                ctx.lineTo(-4, 0);
+                ctx.lineTo(-8, 5);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            }
+        };
+
+        /**
+         * 8. MODALS, WARDROBE, LEADERBOARD & ADMIN CSV MANAGER
+         */
+        const UI = {
+            openModal(id) {
+                if (id === 'wardrobeModal') Wardrobe.render();
+                if (id === 'leaderboardModal') Leaderboard.render();
+                if (id === 'adminModal') AdminManager.renderSummary();
+                document.getElementById(id).classList.remove('hidden');
+            },
+            closeModal(id) {
+                document.getElementById(id).classList.add('hidden');
+            }
+        };
+
+        const Wardrobe = {
+            options: {
+                outfit: [
+                    { id: 'crimson', label: 'Hồng Y Võ Sĩ' },
+                    { id: 'indigo', label: 'Lam Bào Kiếm Khách' },
+                    { id: 'emerald', label: 'Thanh Trúc Hiệp Sĩ' }
+                ],
+                hat: [
+                    { id: 'bamboo', label: 'Nón Tre Truyền Thống' },
+                    { id: 'shadow', label: 'Nón Hắc Ám' },
+                    { id: 'gold', label: 'Nón Hoàng Kim' }
+                ],
+                blade: [
+                    { id: 'silver', label: 'Phi Đao Bạch Ngân' },
+                    { id: 'jade', label: 'Phi Đao Bích Ngọc' },
+                    { id: 'flame', label: 'Phi Đao Hỏa Diễm' }
+                ],
+                effect: [
+                    { id: 'sakura', label: 'Hoa Anh Đào' },
+                    { id: 'lightning', label: 'Lôi Điện' },
+                    { id: 'fire', label: 'Lửa Rực Cháy' }
+                ]
+            },
+            render() {
+                const current = Storage.getWardrobe();
+                Object.keys(this.options).forEach(cat => {
+                    const el = document.getElementById(`wardrobe-${cat}`);
+                    el.innerHTML = this.options[cat].map(item => {
+                        const active = current[cat] === item.id;
+                        return `<button onclick="Wardrobe.select('${cat}', '${item.id}')"
+                            class="p-2 rounded-xl border text-xs font-bold transition ${
+                                active
+                                ? 'bg-indigo-600 border-indigo-300 text-white shadow'
+                                : 'bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800'
+                            }">${item.label}</button>`;
+                    }).join('');
+                });
+            },
+            select(cat, id) {
+                const w = Storage.getWardrobe();
+                w[cat] = id;
+                Storage.saveWardrobe(w);
+                this.render();
+            }
+        };
+
+        const Leaderboard = {
+            latestRequestId: 0,
+            syncHskOptions() {
+                const select = document.getElementById('lbFilterHsk');
+                const selectedValue = select.value;
+                const options = [];
+
+                Lobby.databaseLevels.forEach(level => {
+                    const option = new Option(level.label.replace('-', '–'), level.label);
+                    option.disabled = level.wordCount <= 0;
+                    options.push(option);
+                });
+
+                select.replaceChildren(...options);
+                const selectedOption = options.find(option => option.value === selectedValue && !option.disabled);
+                const firstAvailableOption = options.find(option => !option.disabled);
+                select.disabled = !firstAvailableOption;
+                if (selectedOption || firstAvailableOption) {
+                    select.value = (selectedOption || firstAvailableOption).value;
+                } else {
+                    select.selectedIndex = -1;
+                }
+            },
+            async render() {
+                this.syncHskOptions();
+                const hskFilter = document.getElementById('lbFilterHsk').value;
+                const modeFilter = document.getElementById('lbFilterMode').value;
+                const tbody = document.getElementById('leaderboardBody');
+                const myScore = document.getElementById('leaderboardMyScore');
+                const myRank = document.getElementById('leaderboardMyRank');
+                const requestId = ++this.latestRequestId;
+                tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">Đang tải bảng xếp hạng...</td></tr>`;
+                myScore.textContent = '…';
+                myRank.textContent = '…';
+
+                if (!hskFilter) {
+                    tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">Chưa có cấp HSK khả dụng để xếp hạng.</td></tr>`;
+                    myScore.textContent = 'Chưa có điểm';
+                    myRank.textContent = 'Chưa xếp hạng';
+                    return;
+                }
+
+                const query = new URLSearchParams({ hsk: hskFilter, mode: modeFilter });
+                try {
+                    const response = await fetch(`/api/student/phi-dao-leaderboard?${query}`, {
+                        headers: { Accept: 'application/json' }
+                    });
+                    const result = await response.json();
+                    if (!response.ok) throw new Error(result.error || 'Không thể tải bảng xếp hạng.');
+                    if (requestId !== this.latestRequestId) return;
+
+                    myScore.textContent = result.myStanding
+                        ? `${result.myStanding.score.toLocaleString('vi-VN')} điểm`
+                        : 'Chưa có điểm';
+                    myRank.textContent = result.myStanding
+                        ? `#${result.myStanding.rank}`
+                        : 'Chưa xếp hạng';
+
+                    if (result.entries.length === 0) {
+                        tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">Chưa có kỷ lục nào cho bộ lọc này.</td></tr>`;
+                        return;
+                    }
+
+                    tbody.innerHTML = result.entries.map((row, idx) => {
+                        const rankBadge = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}`;
+                        const date = new Date(row.achievedAt).toLocaleDateString('vi-VN');
+                        return `<tr class="hover:bg-slate-800/40">
+                            <td class="py-2 px-2 font-extrabold">${rankBadge}</td>
+                            <td class="py-2 px-2 font-bold text-white">${Lobby.escapeHtml(row.name)}</td>
+                            <td class="py-2 px-2 text-pink-300 font-semibold">${row.hsk}</td>
+                            <td class="py-2 px-2 font-black text-amber-400">${row.score}</td>
+                            <td class="py-2 px-2 text-emerald-400 font-semibold">${row.cpm}</td>
+                            <td class="py-2 px-2 text-slate-400 text-xs">${date}</td>
+                        </tr>`;
+                    }).join('');
+                } catch (error) {
+                    console.error('Could not load Phi Dao leaderboard:', error);
+                    if (requestId !== this.latestRequestId) return;
+                    tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-rose-300">Không thể tải bảng xếp hạng. Vui lòng thử lại.</td></tr>`;
+                    myScore.textContent = 'Không tải được';
+                    myRank.textContent = 'Không tải được';
+                }
+            },
+            async saveScore(score) {
+                const status = document.getElementById('leaderboardSaveStatus');
+                try {
+                    const response = await fetch('/api/student/phi-dao-leaderboard', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                        body: JSON.stringify(score)
+                    });
+                    const result = await response.json();
+                    if (!response.ok) throw new Error(result.error || 'Không thể lưu điểm.');
+
+                    status.dataset.state = 'success';
+                    status.textContent = `Đã lưu điểm cao nhất: ${result.best.score} điểm.`;
+                } catch (error) {
+                    console.error('Could not save Phi Dao high score:', error);
+                    status.dataset.state = 'error';
+                    status.textContent = 'Không thể lưu điểm vào bảng xếp hạng. Vui lòng thử lại sau.';
+                }
+            }
+        };
+
+        const AdminManager = {
+            renderSummary() {
+                const vocab = Storage.getVocab();
+                const el = document.getElementById('adminHskSummary');
+                el.innerHTML = HSK_LEVELS.map(level => {
+                    const count = vocab.filter(v => v.hsk === level).length;
+                    return `<div class="bg-slate-900 border border-slate-800 rounded-lg p-2">
+                        <div class="font-bold text-slate-300">${level}</div>
+                        <div class="text-sm font-black ${count > 0 ? 'text-emerald-400' : 'text-rose-400'}">${count} từ</div>
+                    </div>`;
+                }).join('');
+            },
+            showToast(msg) {
+                const toast = document.getElementById('adminToast');
+                toast.textContent = msg;
+                toast.classList.remove('hidden');
+                setTimeout(() => toast.classList.add('hidden'), 4000);
+            },
+            importFromTextarea() {
+                const raw = document.getElementById('csvImportArea').value.trim();
+                if (!raw) return;
+                const lines = raw.split(/\r?\n/);
+                const vocab = Storage.getLocalVocab();
+                let added = 0;
+
+                for (let line of lines) {
+                    const parts = line.split(',').map(s => s.trim());
+                    if (parts.length < 3) continue;
+                    const [hanzi, pinyin, meaning, hskRaw, lessonRaw] = parts;
+                    if (!hanzi || !pinyin) continue;
+                    const hsk = HSK_LEVELS.includes(hskRaw) ? hskRaw : Lobby.selectedHsk;
+                    const lesson = parseInt(lessonRaw, 10) || 1;
+
+                    vocab.push({
+                        id: 'custom_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                        hanzi,
+                        pinyin,
+                        meaning: meaning || 'Từ vựng mới',
+                        hsk,
+                        lesson
+                    });
+                    added++;
+                }
+
+                if (added > 0) {
+                    Storage.saveVocab(vocab);
+                    document.getElementById('csvImportArea').value = '';
+                    this.renderSummary();
+                    Lobby.selectHsk(Lobby.selectedHsk);
+                    this.showToast(`Đã nhập ${added} từ vựng vào trình duyệt này.`);
+                }
+            },
+            handleFileUpload(event) {
+                const file = event.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    document.getElementById('csvImportArea').value = e.target.result;
+                    this.importFromTextarea();
+                };
+                reader.readAsText(file, 'UTF-8');
+            },
+            exportCsv() {
+                if (Lobby.vocabularyStatus !== 'ready') {
+                    this.showToast('Chưa tải được dữ liệu từ cơ sở dữ liệu nên không thể xuất danh sách.');
+                    return;
+                }
+                const vocab = Storage.getVocab();
+                const csv = vocab.map(v => `${v.hanzi},${v.pinyin},${v.meaning},${v.hsk},${v.lesson}`).join('\n');
+                const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'tu-vung-phi-dao-duong-huu.csv';
+                a.click();
+                URL.revokeObjectURL(url);
+            }
+        };
+
+        // BOOTSTRAP APPLICATION ON WINDOW LOAD
+        window.onload = () => {
+            AudioEngine.init();
+            VirtualKeyboard.init();
+            Lobby.init();
+            Game.init();
+        };
+    </script>
+</body>
+</html>
