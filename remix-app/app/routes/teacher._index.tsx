@@ -4322,7 +4322,7 @@ export default function TeacherIndex() {
                     {selectedReviewAttempts.map((attempt, index) => {
                       const attemptGrades = attempt.answers.map((answer) => ({
                         answer,
-                        correct: reviewGradeOverrides[`${attempt.id}:${answer.questionId}`] ?? answer.correct ?? true,
+                        correct: reviewGradeOverrides[`${attempt.id}:${answer.questionId}`] ?? answer.correct,
                       }));
                       const gradedCount = attemptGrades.filter(({ correct }) => correct !== null).length;
                       const correctCount = attemptGrades.filter(({ correct }) => correct === true).length;
@@ -4400,6 +4400,7 @@ export default function TeacherIndex() {
                                           type="button"
                                           size="sm"
                                           variant={correct === true ? "default" : "outline"}
+                                          className={correct === true ? undefined : "hover:bg-primary hover:text-primary-foreground"}
                                           onClick={() => {
                                             setReviewGradeOverrides((current) => ({
                                               ...current,
@@ -4414,6 +4415,7 @@ export default function TeacherIndex() {
                                           type="button"
                                           size="sm"
                                           variant={correct === false ? "destructive" : "outline"}
+                                          className={correct === false ? undefined : "hover:bg-destructive hover:text-destructive-foreground"}
                                           onClick={() => {
                                             setReviewGradeOverrides((current) => ({
                                               ...current,
@@ -4799,7 +4801,7 @@ export default function TeacherIndex() {
                   pendingClassReviews.map((attempt) => {
                     const attemptGrades = attempt.questions.map((question) => ({
                       question,
-                      correct: reviewGradeOverrides[`${attempt.id}:${question.id}`] ?? question.correct ?? true,
+                      correct: reviewGradeOverrides[`${attempt.id}:${question.id}`] ?? question.correct,
                     }));
                     const gradedCount = attemptGrades.filter(({ correct }) => correct !== null).length;
                     const correctCount = attemptGrades.filter(({ correct }) => correct === true).length;
@@ -4852,6 +4854,7 @@ export default function TeacherIndex() {
                                         type="button"
                                         size="sm"
                                         variant={correct === true ? "default" : "outline"}
+                                        className={correct === true ? undefined : "hover:bg-primary hover:text-primary-foreground"}
                                         onClick={() => {
                                           setReviewGradeOverrides((current) => ({
                                             ...current,
@@ -4866,6 +4869,7 @@ export default function TeacherIndex() {
                                         type="button"
                                         size="sm"
                                         variant={correct === false ? "destructive" : "outline"}
+                                        className={correct === false ? undefined : "hover:bg-destructive hover:text-destructive-foreground"}
                                         onClick={() => {
                                           setReviewGradeOverrides((current) => ({
                                             ...current,
