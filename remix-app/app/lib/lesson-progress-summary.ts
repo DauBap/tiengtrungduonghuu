@@ -24,6 +24,29 @@ export interface LessonScriptAttempt {
   score: number;
 }
 
+export interface ScoredActivityAttempt {
+  score: number | null;
+  completedAt: Date | string;
+}
+
+export function getBestScoreAttempt<T extends ScoredActivityAttempt>(
+  attempts: readonly T[],
+): T | null {
+  return attempts.reduce<T | null>((best, attempt) => {
+    if (attempt.score === null) return best;
+    if (best === null || best.score === null || attempt.score > best.score) return attempt;
+    if (attempt.score < best.score) return best;
+
+    const attemptTime = typeof attempt.completedAt === "string"
+      ? Date.parse(attempt.completedAt)
+      : attempt.completedAt.getTime();
+    const bestTime = typeof best.completedAt === "string"
+      ? Date.parse(best.completedAt)
+      : best.completedAt.getTime();
+    return attemptTime > bestTime ? attempt : best;
+  }, null);
+}
+
 export function getLessonScriptProgress(scriptIds: string[], attempts: LessonScriptAttempt[]) {
   const bestScoreByScript = new Map<string, number>();
   for (const attempt of attempts) {

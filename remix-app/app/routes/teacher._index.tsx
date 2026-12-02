@@ -37,6 +37,7 @@ import { prisma } from "~/lib/prisma.server";
 import { LESSON_TAB_KEYS } from "~/lib/lesson-tab-progress";
 import {
   getGrammarActivityProgress,
+  getBestScoreAttempt,
   getLessonProgress,
   getLessonScriptProgress,
   isLessonProgressGreen,
@@ -489,7 +490,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     const reviewSetIds = courseReviewSets.map((reviewSet) => reviewSet.id);
     const mockExamIds = courseMockExams.map((mockExam) => mockExam.id);
     const userIds = cls.enrollments.map((enrollment) => enrollment.userId);
-    const [progressRows, lessonAudioScripts, pronunciationAssessments, lessonAttempts, phoneticsSections, phoneticsAttempts, grammarAttempts, grammarAutoAttempts, grammarQuestionRows, reviewAttempts, mockExamAttempts, workbookPendingAttempts] = (lessonIds.length > 0 || reviewSetIds.length > 0 || mockExamIds.length > 0) && userIds.length > 0
+    const [progressRows, lessonAudioScripts, pronunciationAssessments, lessonAttempts, phoneticsSections, phoneticsAttempts, grammarAttempts, grammarAutoAttempts, grammarQuestionRows, reviewAttempts, mockExamAttempts, workbookPendingAttempts, vocabularyTestAttempts] = (lessonIds.length > 0 || reviewSetIds.length > 0 || mockExamIds.length > 0) && userIds.length > 0
       ? await Promise.all([
           lessonIds.length > 0 ? prisma.lessonTabProgress.findMany({
             where: {
@@ -673,8 +674,26 @@ export async function loader({ request }: LoaderFunctionArgs) {
             },
             orderBy: { completedAt: "desc" },
           }) : Promise.resolve([]),
+          lessonIds.length > 0 ? prisma.lessonTabAttempt.findMany({
+            where: {
+              lessonId: { in: lessonIds },
+              userId: { in: userIds },
+              tab: "VOCABULARY_TEST",
+              score: { not: null },
+            },
+            select: {
+              userId: true,
+              lessonId: true,
+              score: true,
+              passed: true,
+              completedAt: true,
+              correctCount: true,
+              totalCount: true,
+              details: true,
+            },
+          }) : Promise.resolve([]),
         ])
-      : [[], [], [], [], [], [], [], [], [], [], [], []];
+      : [[], [], [], [], [], [], [], [], [], [], [], [], []];
 
     const enrollmentsByUserId = new Map(cls.enrollments.map((enrollment) => [enrollment.userId, enrollment]));
     const lessonsById = new Map(courseLessons.map((lesson) => [lesson.id, lesson]));
@@ -842,6 +861,22 @@ export async function loader({ request }: LoaderFunctionArgs) {
     });
 
     const progressByKey = new Map(progressRows.map((row) => [`${row.userId}:${row.lessonId}:${row.tab}`, row]));
+    const vocabularyTestAttemptsByUserLesson = new Map<
+      string,
+      (typeof vocabularyTestAttempts)[number][]
+    >();
+    for (const attempt of vocabularyTestAttempts) {
+      const key = `${attempt.userId}:${attempt.lessonId}`;
+      const attempts = vocabularyTestAttemptsByUserLesson.get(key) ?? [];
+      attempts.push(attempt);
+      vocabularyTestAttemptsByUserLesson.set(key, attempts);
+    }
+    const bestVocabularyTestAttemptByUserLesson = new Map(
+      [...vocabularyTestAttemptsByUserLesson].map(([key, attempts]) => [
+        key,
+        getBestScoreAttempt(attempts),
+      ]),
+    );
     const reviewProgressByKey = new Map<string, (typeof reviewAttempts)[number]>();
     const reviewAttemptsByKey = new Map<string, typeof reviewAttempts>();
     for (const attempt of reviewAttempts) {
@@ -977,7 +1012,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
             }),
           activities: DASHBOARD_ACTIVITIES.map(({ tab }) => {
           const progress = progressByKey.get(`${enrollment.userId}:${lesson.id}:${tab}`);
-          const attempt = progress?.attempts[0];
+          const attempt = tab === "VOCABULARY_TEST"
+            ? bestVocabularyTestAttemptByUserLesson.get(`${enrollment.userId}:${lesson.id}`) ?? progress?.attempts[0]
+            : progress?.attempts[0];
           const translationSubmission = tab === "TRANSLATION"
             ? translationSubmissions.find((submission) =>
                 submission.lesson.id === lesson.id && submission.student.id === enrollment.userId

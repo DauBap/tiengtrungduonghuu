@@ -2,11 +2,34 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   areAllAvailableActivitiesGreen,
+  getBestScoreAttempt,
   getGrammarActivityProgress,
   getLessonProgress,
   getLessonScriptProgress,
   isLessonProgressGreen,
 } from "~/lib/lesson-progress-summary";
+
+test("best attempt keeps the highest result when a later retry scores lower", () => {
+  const best = {
+    score: 96.15,
+    passed: true,
+    completedAt: "2026-11-27T14:57:16.842Z",
+  };
+  const laterRetry = {
+    score: 11.54,
+    passed: false,
+    completedAt: "2026-11-27T15:13:52.696Z",
+  };
+
+  assert.equal(getBestScoreAttempt([laterRetry, best]), best);
+});
+
+test("best attempt uses the most recent result to break score ties", () => {
+  const earlier = { score: 80, completedAt: "2026-11-27T14:00:00.000Z" };
+  const later = { score: 80, completedAt: "2026-11-27T15:00:00.000Z" };
+
+  assert.equal(getBestScoreAttempt([earlier, later]), later);
+});
 
 test("teacher green threshold is greater than 80 percent", () => {
   assert.equal(isLessonProgressGreen(80), false);
