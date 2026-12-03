@@ -7,10 +7,29 @@ import {
   chooseClosestRecognitionCandidate,
   comparePronunciationPinyin,
   computePronunciationScore,
+  getPronunciationReferencePinyin,
   groupPronunciationTextMismatches,
   mergeRecognitionTranscript,
   toPinyinText,
 } from "./pronunciation";
+
+test("uses admin-entered pinyin as the pronunciation reference and falls back for blank pinyin", () => {
+  const referencePinyin = getPronunciationReferencePinyin([
+    { chinese: "你好", pinyin: "nǐ hòu" },
+    { chinese: "世界", pinyin: "" },
+  ]);
+
+  assert.equal(referencePinyin, "nǐ hòu shi jie");
+  assert.equal(computePronunciationScore("你好世界", "nǐ hòu shi jie", referencePinyin), 100);
+  assert.deepEqual(
+    comparePronunciationPinyin("你好世界", "nǐ hòu shi jie", referencePinyin).map((item) => item.status),
+    ["correct", "correct", "correct", "correct"],
+  );
+  assert.equal(
+    chooseClosestRecognitionCandidate(["你好", "你候"], "你好", "", "nǐ hòu"),
+    "你候",
+  );
+});
 
 test("chooses the recognition candidate closest to the remaining pinyin script", () => {
   assert.equal(

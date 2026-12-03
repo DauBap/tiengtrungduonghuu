@@ -63,6 +63,7 @@ import {
   comparePronunciationPinyin,
   chooseClosestRecognitionCandidate,
   computePronunciationScore,
+  getPronunciationReferencePinyin,
   groupPronunciationTextMismatches,
   mergeRecognitionTranscript,
   toPinyinText,
@@ -846,7 +847,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
       select: {
         id: true,
         lessonId: true,
-        speakers: { orderBy: { order: "asc" }, select: { chinese: true } },
+        speakers: { orderBy: { order: "asc" }, select: { chinese: true, pinyin: true } },
       },
     });
     if (!script || script.lessonId !== params.lessonId) {
@@ -926,9 +927,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
     if (!transcript) return { intent, error: "Không nhận diện được nội dung. Hãy thử đọc lại." };
 
     const scriptText = script.speakers.map((speaker) => speaker.chinese).join(" ");
-    const transcriptPinyin = toPinyinText(transcript);
-    const score = computePronunciationScore(scriptText, transcriptPinyin);
-    return { intent, scriptId, transcript: transcriptPinyin, score };
+    const scriptPinyin = getPronunciationReferencePinyin(script.speakers);
+    const score = computePronunciationScore(scriptText, transcript, scriptPinyin);
+    return { intent, scriptId, transcript, score };
   }
 
   if (intent === "open-tab") {
@@ -1019,14 +1020,15 @@ export async function action({ request, params }: ActionFunctionArgs) {
         id: true,
         lessonId: true,
         title: true,
-        speakers: { orderBy: { order: "asc" }, select: { chinese: true } },
+        speakers: { orderBy: { order: "asc" }, select: { chinese: true, pinyin: true } },
       },
     });
     if (!script || script.lessonId !== params.lessonId) {
       return { error: "Không tìm thấy đoạn nghe trong bài học này." };
     }
     const scriptText = script.speakers.map((speaker) => speaker.chinese).join(" ");
-    const score = computePronunciationScore(scriptText, transcript);
+    const scriptPinyin = getPronunciationReferencePinyin(script.speakers);
+    const score = computePronunciationScore(scriptText, transcript, scriptPinyin);
     const evaluation = getPronunciationEvaluation(score);
     const assessment = await prisma.pronunciationAssessment.create({
       data: {
@@ -2559,6 +2561,7 @@ export default function LessonDetail() {
     if (activeTab === "LESSON") {
       const selectedAudioScript = lessonAudioScripts.find((script) => script.id === selectedScriptId) ?? lessonAudioScripts[0] ?? null;
       const scriptSpeakers = selectedAudioScript?.speakers ?? [];
+      const scriptPinyin = getPronunciationReferencePinyin(scriptSpeakers);
 
       const stopAudioCapture = () => {
         const recorder = mediaRecorderRef.current;
@@ -2758,7 +2761,7 @@ export default function LessonDetail() {
               interimText,
             );
             const candidates = Array.from(result as ArrayLike<{ transcript: string }>, (candidate) => candidate.transcript);
-            const candidate = chooseClosestRecognitionCandidate(candidates, scriptText, recognizedSoFar);
+            const candidate = chooseClosestRecognitionCandidate(candidates, scriptText, recognizedSoFar, scriptPinyin);
             if (result.isFinal) {
               finalText = mergeRecognitionTranscript(finalText, candidate);
             } else {
@@ -2861,7 +2864,7 @@ export default function LessonDetail() {
             return;
           }
 
-          const score = computePronunciationScore(scriptText, finalTranscript);
+          const score = computePronunciationScore(scriptText, finalTranscript, scriptPinyin);
           const finalScore = Number.isFinite(score) ? Math.min(100, Math.max(0, score)) : 0;
           recognitionRef.current = null;
           setPhoneticScore(finalScore);
@@ -2896,7 +2899,7 @@ export default function LessonDetail() {
             setRecordingError(null);
             setRecognizedTranscript(finalTranscript);
             if (finalTranscript) {
-              const score = computePronunciationScore(scriptText, finalTranscript);
+              const score = computePronunciationScore(scriptText, finalTranscript, scriptPinyin);
               setPhoneticScore(score);
               setPronunciationFeedback(buildPronunciationFeedback(score));
             }
@@ -2973,7 +2976,7 @@ export default function LessonDetail() {
             setRecordingError("Chưa nhận diện được nội dung. Hãy thử đọc lại.");
           } else {
             const scriptText = selectedAudioScript?.speakers.map((speaker) => speaker.chinese).join(" ") ?? "";
-            const score = computePronunciationScore(scriptText, finalTranscript);
+            const score = computePronunciationScore(scriptText, finalTranscript, scriptPinyin);
             setPhoneticScore(Number.isFinite(score) ? Math.min(100, Math.max(0, score)) : 0);
             setRecognizedTranscript(finalTranscript);
             setPronunciationFeedback(buildPronunciationFeedback(score));
@@ -3019,6 +3022,7 @@ export default function LessonDetail() {
       const pinyinComparison = comparePronunciationPinyin(
         scriptSpeakers.map((speaker) => speaker.chinese).join(" "),
         recognizedTranscript,
+        scriptPinyin,
       );
       const lastRecognizedPinyinIndex = pinyinComparison.reduce(
         (lastIndex, item, index) => item.spokenPinyin === null ? lastIndex : index,
@@ -3349,7 +3353,7 @@ export default function LessonDetail() {
                     <p className="mt-1 text-muted-foreground">{bestPronunciationAssessment.scriptText || "—"}</p>
                     {bestPronunciationAssessment.scriptText && (
                       <p className="mt-1 content-text pinyin-text text-primary">
-                        {toPinyinText(bestPronunciationAssessment.scriptText)}
+                        {scriptPinyin}
                       </p>
                     )}
                   </div>
@@ -3447,7 +3451,7 @@ export default function LessonDetail() {
                   <p className="text-xs text-muted-foreground">
                     Phần đỏ là âm tiết khác, thiếu hoặc đọc thừa. Điểm hiện tại so khớp âm tiết, chưa chấm thanh điệu hay chất lượng phát âm.
                   </p>
-                  {showScript && textMismatches.length > 0 && (
+                  {showScript && /\p{Script=Han}/u.test(comparisonTranscript) && textMismatches.length > 0 && (
                     <div className="border-t pt-3">
                       <h3 className="text-sm font-bold uppercase tracking-wide text-foreground">Từ đọc chưa đúng</h3>
                       <div className="mt-2 overflow-x-auto">

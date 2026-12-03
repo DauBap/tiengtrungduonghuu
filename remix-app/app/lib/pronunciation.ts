@@ -112,6 +112,15 @@ export function toPinyinText(value: string) {
     .join(" ");
 }
 
+export function getPronunciationReferencePinyin(
+  scriptParts: readonly { chinese: string; pinyin: string }[],
+) {
+  return scriptParts
+    .map(({ chinese, pinyin }) => pinyin.trim() || toPinyinText(chinese))
+    .filter(Boolean)
+    .join(" ");
+}
+
 function textToPinyinSyllables(value: string) {
   return textToToneMarkedPinyin(value).map(normalizeSyllable);
 }
@@ -152,9 +161,10 @@ export function chooseClosestRecognitionCandidate(
   candidates: readonly string[],
   scriptText: string,
   recognizedPrefix = "",
+  expectedPinyin?: string,
 ) {
   if (candidates.length === 0) return "";
-  const expected = textToPinyinSyllables(scriptText);
+  const expected = textToPinyinSyllables(expectedPinyin ?? scriptText);
   const recognizedLength = textToPinyinSyllables(recognizedPrefix).length;
   const remaining = expected.slice(recognizedLength);
   if (remaining.length === 0) return candidates[0];
@@ -192,8 +202,15 @@ export function mergeRecognitionTranscript(existingText: string, nextText: strin
   return `${existing}${nextCharacters.slice(overlap).join("")}`;
 }
 
-export function computePronunciationScore(scriptText: string, spokenText: string) {
-  return scoreSyllables(textToPinyinSyllables(scriptText), textToPinyinSyllables(spokenText));
+export function computePronunciationScore(
+  scriptText: string,
+  spokenText: string,
+  expectedPinyin?: string,
+) {
+  return scoreSyllables(
+    textToPinyinSyllables(expectedPinyin ?? scriptText),
+    textToPinyinSyllables(spokenText),
+  );
 }
 
 export interface PronunciationPinyinComparison {
@@ -205,10 +222,11 @@ export interface PronunciationPinyinComparison {
 export function comparePronunciationPinyin(
   scriptText: string,
   spokenText: string,
+  expectedPinyin?: string,
 ): PronunciationPinyinComparison[] {
-  const expectedPinyin = textToToneMarkedPinyin(scriptText);
+  const expectedPinyinSyllables = textToToneMarkedPinyin(expectedPinyin ?? scriptText);
   const actualPinyin = textToToneMarkedPinyin(spokenText);
-  const expected = expectedPinyin.map(normalizeSyllable);
+  const expected = expectedPinyinSyllables.map(normalizeSyllable);
   const actual = actualPinyin.map(normalizeSyllable);
   const distances = Array.from(
     { length: expected.length + 1 },
@@ -238,15 +256,15 @@ export function comparePronunciationPinyin(
       && pinyinEquivalent(expected[i - 1], actual[j - 1])
       && distances[i][j] === distances[i - 1][j - 1]
     ) {
-      comparison.push({ scriptPinyin: expectedPinyin[i - 1], spokenPinyin: actualPinyin[j - 1], status: "correct" });
+      comparison.push({ scriptPinyin: expectedPinyinSyllables[i - 1], spokenPinyin: actualPinyin[j - 1], status: "correct" });
       i -= 1;
       j -= 1;
     } else if (i > 0 && j > 0 && distances[i][j] === distances[i - 1][j - 1] + 1) {
-      comparison.push({ scriptPinyin: expectedPinyin[i - 1], spokenPinyin: actualPinyin[j - 1], status: "incorrect" });
+      comparison.push({ scriptPinyin: expectedPinyinSyllables[i - 1], spokenPinyin: actualPinyin[j - 1], status: "incorrect" });
       i -= 1;
       j -= 1;
     } else if (i > 0 && distances[i][j] === distances[i - 1][j] + 1) {
-      comparison.push({ scriptPinyin: expectedPinyin[i - 1], spokenPinyin: null, status: "missing" });
+      comparison.push({ scriptPinyin: expectedPinyinSyllables[i - 1], spokenPinyin: null, status: "missing" });
       i -= 1;
     } else {
       comparison.push({ scriptPinyin: null, spokenPinyin: actualPinyin[j - 1], status: "extra" });
