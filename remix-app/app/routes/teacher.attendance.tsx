@@ -32,7 +32,6 @@ import {
 import { shouldPromptForMidtermReview } from "~/lib/midterm-review";
 import { prisma } from "~/lib/prisma.server";
 import { requireRole } from "~/lib/session.server";
-import { getClassAttendanceSummary } from "~/lib/class-attendance";
 import { toast } from "sonner";
 
 type AttendanceStatus = "present" | "late" | "excused" | "unexcused" | "absent" | null;
@@ -43,6 +42,7 @@ type MidtermReviewStatus = "CAN_ADVANCE" | "CANNOT_ADVANCE" | "DROPPED_OUT";
 
 interface AttendanceStudent {
   id: string;
+  email: string;
   initials: string;
   name: string;
 }
@@ -510,7 +510,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       enrollments: {
         where: { user: { is: { role: "student", isActive: true, deletedAt: null } } },
         orderBy: { createdAt: "asc" },
-        select: { user: { select: { id: true, name: true } } },
+        select: { user: { select: { id: true, name: true, email: true } } },
       },
       attendanceSessions: {
         orderBy: [{ date: "asc" }, { scheduleStartTime: "asc" }, { createdAt: "asc" }],
@@ -551,6 +551,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       lessons: classroom.course.lessons,
       students: classroom.enrollments.map(({ user: student }) => ({
         id: student.id,
+        email: student.email,
         name: student.name,
         initials: getStudentInitials(student.name),
       })),
@@ -1427,6 +1428,7 @@ export default function TeacherAttendance() {
   const [editingSessionField, setEditingSessionField] = useState<EditingSessionField | null>(null);
   const [showSaveSuccess, setShowSaveSuccess] = useState(false);
   const [showClassAttendanceSummary, setShowClassAttendanceSummary] = useState(false);
+  const [classSummarySearch, setClassSummarySearch] = useState("");
   const modalTriggerRef = useRef<HTMLButtonElement | null>(null);
   const previousMidtermReviewFetcherState = useRef(midtermReviewFetcher.state);
 
@@ -1436,30 +1438,58 @@ export default function TeacherAttendance() {
 
   const selectedClass = draftClasses.find((classItem) => classItem.id === selectedClassId) ?? draftClasses[0];
   const classAttendanceSummary = useMemo(() => {
-    if (!showClassAttendanceSummary || !selectedClass) return null;
+    if (!selectedClass) return null;
 
-    const sessions = selectedClass.sessions.filter((session) => !session.pendingDelete);
+    const sessions = selectedClass.sessions.filter((session) => !session.pendingDelete && !session.isNew);
     const students = selectedClass.students.map((student) => {
-      const attendance = getClassAttendanceSummary(sessions.map((session) => {
-        const status = session.records[student.id]?.status;
-        if (status === "present") return "PRESENT";
-        if (status === "late") return "LATE";
-        if (status == null) return null;
-        return "ABSENT";
-      }));
-      return { ...student, ...attendance };
+      const summary = {
+        ...student,
+        recordCount: 0,
+        present: 0,
+        late: 0,
+        absent: 0,
+        homework: {
+          recording: { completed: 0, total: 0 },
+          hanzi: { completed: 0, total: 0 },
+          duet: { completed: 0, total: 0 },
+          link: { completed: 0, total: 0 },
+        },
+      };
+
+      for (const session of sessions) {
+        const record = session.records[student.id];
+        if (!record) continue;
+
+        summary.recordCount += 1;
+        if (record.status === "present") summary.present += 1;
+        else if (record.status === "late") summary.late += 1;
+        else if (record.status === "excused" || record.status === "unexcused" || record.status === "absent") {
+          summary.absent += 1;
+        }
+
+        for (const field of HOMEWORK_FIELDS) {
+          summary.homework[field.key].total += 1;
+          if (record.homework[field.key]) summary.homework[field.key].completed += 1;
+        }
+      }
+
+      return summary;
     });
-    const totalAttendanceChecks = sessions.length * students.length;
-    const attendedSessions = students.reduce((total, student) => total + student.attendedSessions, 0);
+    students.sort((left, right) => left.name.localeCompare(right.name, "vi"));
 
     return {
+      sessionCount: sessions.length,
+      studentCount: students.length,
+      present: students.reduce((total, student) => total + student.present, 0),
+      late: students.reduce((total, student) => total + student.late, 0),
+      absent: students.reduce((total, student) => total + student.absent, 0),
       students,
-      totalSessions: sessions.length,
-      averagePercentage: totalAttendanceChecks > 0
-        ? Math.round((attendedSessions / totalAttendanceChecks) * 100)
-        : 0,
     };
-  }, [selectedClass, showClassAttendanceSummary]);
+  }, [selectedClass]);
+  const normalizedClassSummarySearch = classSummarySearch.trim().toLocaleLowerCase("vi");
+  const visibleClassSummaryStudents = classAttendanceSummary?.students.filter((student) =>
+    `${student.name} ${student.email}`.toLocaleLowerCase("vi").includes(normalizedClassSummarySearch),
+  ) ?? [];
   const todayDate = getVietnameseDateString();
   const activeSession = selectedClass?.sessions.find((session) => session.id === activeSessionId);
   const savePayload = useMemo(
@@ -1825,6 +1855,19 @@ export default function TeacherAttendance() {
               Xem các buổi học trong lớp và mở bảng điểm danh chi tiết cho từng buổi.
             </p>
           </div>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-[38px] rounded-lg bg-card px-3.5 text-[13px] font-medium"
+            onClick={() => {
+              setClassSummarySearch("");
+              setShowClassAttendanceSummary(true);
+            }}
+            disabled={!selectedClass || !classAttendanceSummary}
+          >
+            <Users aria-hidden="true" className="mr-2 h-4 w-4 text-muted-foreground" />
+            Tổng chuyên cần lớp
+          </Button>
         </header>
 
         <section aria-label="Chọn lớp học" className="rounded-xl border bg-card p-4 shadow-sm sm:p-5">
@@ -1900,70 +1943,6 @@ export default function TeacherAttendance() {
           </div>
         </section>
 
-        {classAttendanceSummary && (
-          <section
-            id="class-attendance-summary"
-            aria-label="Tổng chuyên cần lớp"
-            className="overflow-hidden rounded-xl border bg-card"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3.5 sm:px-5">
-              <div>
-                <h2 className="text-sm font-bold">Tổng chuyên cần lớp</h2>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {classAttendanceSummary.students.length} học viên · {classAttendanceSummary.totalSessions} buổi học
-                  · Có mặt gồm cả đi muộn
-                </p>
-              </div>
-              {classAttendanceSummary.totalSessions > 0 && classAttendanceSummary.students.length > 0 && (
-                <p className="text-sm text-muted-foreground">
-                  Tỷ lệ tham gia toàn lớp:{" "}
-                  <strong className="font-semibold tabular-nums text-foreground">
-                    {classAttendanceSummary.averagePercentage}%
-                  </strong>
-                </p>
-              )}
-            </div>
-
-            {classAttendanceSummary.totalSessions === 0 ? (
-              <p className="px-4 py-6 text-center text-sm text-muted-foreground">
-                Lớp chưa có buổi học để tổng hợp chuyên cần.
-              </p>
-            ) : classAttendanceSummary.students.length === 0 ? (
-              <p className="px-4 py-6 text-center text-sm text-muted-foreground">
-                Lớp chưa có học viên đang theo học.
-              </p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[520px] border-collapse text-left text-sm">
-                  <caption className="sr-only">
-                    Tổng số buổi có mặt và tỷ lệ chuyên cần của từng học viên lớp {selectedClass?.name}
-                  </caption>
-                  <thead>
-                    <tr className="border-b bg-muted/40 text-xs font-semibold text-muted-foreground">
-                      <th scope="col" className="w-14 px-4 py-3 text-right">STT</th>
-                      <th scope="col" className="px-3 py-3">Học viên</th>
-                      <th scope="col" className="px-3 py-3">Số buổi tham gia</th>
-                      <th scope="col" className="px-4 py-3 text-right">Chuyên cần</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {classAttendanceSummary.students.map((student, index) => (
-                      <tr key={student.id}>
-                        <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{index + 1}</td>
-                        <th scope="row" className="px-3 py-3 font-medium">{student.name}</th>
-                        <td className="px-3 py-3 tabular-nums">
-                          {student.attendedSessions}/{student.totalSessions} buổi
-                        </td>
-                        <td className="px-4 py-3 text-right font-semibold tabular-nums">{student.percentage}%</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-        )}
-
         <section aria-label="Danh sách buổi học" className="overflow-hidden rounded-xl border bg-card shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3.5 sm:px-5">
             <div className="flex items-center gap-2.5">
@@ -1974,17 +1953,6 @@ export default function TeacherAttendance() {
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant={showClassAttendanceSummary ? "secondary" : "outline"}
-                disabled={!selectedClass}
-                aria-expanded={showClassAttendanceSummary}
-                aria-controls={showClassAttendanceSummary ? "class-attendance-summary" : undefined}
-                onClick={() => setShowClassAttendanceSummary((visible) => !visible)}
-              >
-                <ClipboardCheck className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                {showClassAttendanceSummary ? "Ẩn tổng chuyên cần" : "Tổng chuyên cần lớp"}
-              </Button>
               <Button
                 type="button"
                 disabled={!selectedClass || fetcher.state !== "idle"}
@@ -2316,6 +2284,141 @@ export default function TeacherAttendance() {
           )}
         </section>
       </div>
+
+      {showClassAttendanceSummary && selectedClass && classAttendanceSummary && (
+        <Overlay
+          onClose={() => setShowClassAttendanceSummary(false)}
+          closeOnEscape
+          closeOnBackdrop
+          className="max-w-6xl"
+        >
+          <section role="dialog" aria-modal="true" aria-labelledby="teacher-attendance-summary-title">
+            <header className="mb-5 flex items-start justify-between gap-3">
+              <div>
+                <h2 id="teacher-attendance-summary-title" className="text-lg font-bold">
+                  Tổng chuyên cần lớp
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {selectedClass.name} · {selectedClass.level}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Đóng tổng hợp chuyên cần"
+                onClick={() => setShowClassAttendanceSummary(false)}
+              >
+                <X aria-hidden="true" className="h-4 w-4" />
+              </Button>
+            </header>
+
+            <section aria-label="Tổng hợp điểm danh" className="space-y-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="text-base font-semibold">Tổng hợp điểm danh · {selectedClass.name}</h3>
+                <p className="text-sm text-muted-foreground">
+                  Toàn bộ {classAttendanceSummary.sessionCount} buổi điểm danh của lớp
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 overflow-hidden rounded-lg border bg-card sm:grid-cols-4">
+                {[
+                  { label: "Sĩ số", value: classAttendanceSummary.studentCount, className: "text-foreground" },
+                  { label: "Có mặt", value: classAttendanceSummary.present, className: "text-success" },
+                  { label: "Đi muộn", value: classAttendanceSummary.late, className: "text-warning" },
+                  { label: "Vắng mặt", value: classAttendanceSummary.absent, className: "text-destructive" },
+                ].map((metric, index) => (
+                  <div
+                    key={metric.label}
+                    className={`p-4 ${index < 2 ? "border-b" : ""} ${index % 2 === 0 ? "border-r" : ""} ${
+                      index === 0 ? "sm:border-b-0 sm:border-r" : index === 1 ? "sm:border-b-0 sm:border-r" : index === 2 ? "sm:border-r" : ""
+                    }`}
+                  >
+                    <p className="text-sm text-muted-foreground">{metric.label}</p>
+                    <p className={`mt-1 text-xl font-semibold tabular-nums ${metric.className}`}>
+                      {metric.value.toLocaleString("vi-VN")}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="overflow-hidden rounded-lg border bg-card">
+                <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                  <div>
+                    <h3 className="font-semibold">Tổng hợp theo học viên</h3>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Số lần ghi nhận trên {classAttendanceSummary.sessionCount} buổi
+                    </p>
+                  </div>
+                  <div className="relative w-full sm:max-w-xs">
+                    <Search
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                    />
+                    <Input
+                      value={classSummarySearch}
+                      maxLength={100}
+                      onChange={(event) => setClassSummarySearch(event.currentTarget.value)}
+                      placeholder="Tìm học viên..."
+                      aria-label="Tìm học viên trong tổng hợp chuyên cần"
+                      className="pl-9"
+                    />
+                  </div>
+                </div>
+
+                {visibleClassSummaryStudents.length === 0 ? (
+                  <p className="p-5 text-sm text-muted-foreground">
+                    {classAttendanceSummary.students.length === 0
+                      ? "Chưa có học viên trong danh sách tổng hợp của lớp."
+                      : "Không tìm thấy học viên phù hợp."}
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[960px] text-left text-sm">
+                      <caption className="sr-only">
+                        Tổng hợp trạng thái và bài tập theo học viên của lớp {selectedClass.name}
+                      </caption>
+                      <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
+                        <tr>
+                          <th scope="col" className="w-16 px-4 py-3 text-center font-medium">STT</th>
+                          <th scope="col" className="min-w-52 px-4 py-3 font-medium">Học viên</th>
+                          <th scope="col" className="w-24 px-3 py-3 text-center font-medium">Có mặt</th>
+                          <th scope="col" className="w-24 px-3 py-3 text-center font-medium">Đi muộn</th>
+                          <th scope="col" className="w-24 px-3 py-3 text-center font-medium">Vắng mặt</th>
+                          {HOMEWORK_FIELDS.map((field) => (
+                            <th key={field.key} scope="col" className="w-24 px-2 py-3 text-center font-medium">
+                              {field.label}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y">
+                        {visibleClassSummaryStudents.map((student, index) => (
+                          <tr key={student.id}>
+                            <td className="px-4 py-4 text-center text-muted-foreground tabular-nums">{index + 1}</td>
+                            <th scope="row" className="px-4 py-4 font-medium">
+                              <span>{student.name}</span>
+                              <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{student.email}</span>
+                            </th>
+                            <td className="px-3 py-4 text-center font-medium text-success tabular-nums">{student.present}</td>
+                            <td className="px-3 py-4 text-center font-medium text-warning tabular-nums">{student.late}</td>
+                            <td className="px-3 py-4 text-center font-medium text-destructive tabular-nums">{student.absent}</td>
+                            {HOMEWORK_FIELDS.map((field) => (
+                              <td key={field.key} className="px-3 py-4 text-center text-muted-foreground tabular-nums">
+                                {student.homework[field.key].completed}/{student.homework[field.key].total}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </section>
+          </section>
+        </Overlay>
+      )}
 
       {activeSession && selectedClass && modalCounts && (
         <Overlay
