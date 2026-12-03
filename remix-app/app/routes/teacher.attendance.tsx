@@ -1838,14 +1838,12 @@ export default function TeacherAttendance() {
             <span aria-hidden="true">/</span>
             <span className="truncate font-semibold text-foreground">Điểm danh theo lớp</span>
           </div>
-          <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
-            hasUnsavedChanges
-              ? "border-amber-200 bg-amber-50 text-amber-900"
-              : "border-emerald-200 bg-emerald-50 text-emerald-900"
-          }`}>
-            <Info className="h-3.5 w-3.5" aria-hidden="true" />
-            {hasUnsavedChanges ? "Có thay đổi chưa lưu" : "Dữ liệu thật"}
-          </span>
+          {hasUnsavedChanges && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-900">
+              <Info className="h-3.5 w-3.5" aria-hidden="true" />
+              Có thay đổi chưa lưu
+            </span>
+          )}
         </div>
 
         <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -1858,14 +1856,14 @@ export default function TeacherAttendance() {
           <Button
             type="button"
             variant="outline"
-            className="h-[38px] rounded-lg bg-card px-3.5 text-[13px] font-medium"
+            className="group h-[38px] rounded-lg bg-card px-3.5 text-[13px] font-medium hover:border-destructive hover:bg-destructive hover:text-destructive-foreground"
             onClick={() => {
               setClassSummarySearch("");
               setShowClassAttendanceSummary(true);
             }}
             disabled={!selectedClass || !classAttendanceSummary}
           >
-            <Users aria-hidden="true" className="mr-2 h-4 w-4 text-muted-foreground" />
+            <Users aria-hidden="true" className="mr-2 h-4 w-4 text-muted-foreground group-hover:text-destructive-foreground" />
             Tổng chuyên cần lớp
           </Button>
         </header>

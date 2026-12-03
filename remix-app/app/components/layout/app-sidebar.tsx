@@ -36,6 +36,7 @@ const ROLE_NAV: Record<UserRole, NavItem[]> = {
         { label: "Link buổi học", href: "/admin/session-links", icon: Video },
         { label: "Kiểm tra chất lượng bài dạy", href: "/admin/teaching-quality", icon: ClipboardCheck },
         { label: "Duyệt yêu cầu nghỉ", href: "/admin/leave-requests", icon: CalendarDays },
+        { label: "Bài chưa chấm", href: "/admin/grading-overview", icon: ClipboardList },
       ],
     },
     {
@@ -46,7 +47,6 @@ const ROLE_NAV: Record<UserRole, NavItem[]> = {
         { label: "Đánh giá giữa kỳ", href: "/admin/midterm-reviews", icon: ClipboardCheck },
         { label: "Đánh giá cuối kỳ", href: "/admin/class-final-results", icon: ClipboardCheck },
         { label: "Lịch sử đánh giá học viên", href: "/admin/student-reviews", icon: ClipboardList },
-        { label: "Bài chưa chấm", href: "/admin/grading-overview", icon: ClipboardList },
       ],
     },
     {
