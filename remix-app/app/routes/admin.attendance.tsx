@@ -3231,7 +3231,7 @@ function AdminAttendanceDashboard() {
         }]
       : []),
   ];
-  const classFilterOptions = teacherClasses.map((classroom) => ({
+  const classFilterOptions = classes.map((classroom) => ({
     value: classroom.id,
     label: `${classroom.name}${classroom.isCompleted ? " · Đã kết thúc" : ""}`,
   }));
@@ -3356,7 +3356,7 @@ function AdminAttendanceDashboard() {
           <div className="min-w-0">
             <h1 className="text-2xl font-bold leading-8 tracking-tight text-foreground">Buổi học &amp; Điểm danh lớp</h1>
             <p className="mt-1 max-w-3xl text-[13px] text-muted-foreground">
-              Chọn giáo viên và lớp để quản lý toàn bộ buổi học (thêm, sửa, xóa buổi) và chấm điểm danh từng buổi.
+              Chọn giáo viên hoặc lớp để quản lý toàn bộ buổi học (thêm, sửa, xóa buổi) và chấm điểm danh từng buổi.
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2.5">
@@ -3414,7 +3414,7 @@ function AdminAttendanceDashboard() {
           <div className="grid items-end gap-3.5 md:grid-cols-12">
             <div className="md:col-span-4">
               <Label htmlFor="attendance-teacher-select" className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                1. Chọn giáo viên
+                Chọn giáo viên
               </Label>
               <SearchableDropdown
                 id="attendance-teacher-select"
@@ -3444,12 +3444,12 @@ function AdminAttendanceDashboard() {
 
             <div className="md:col-span-5">
               <Label htmlFor="attendance-class-select" className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                2. Chọn lớp thuộc giáo viên
+                Chọn lớp
               </Label>
               <SearchableDropdown
                 id="attendance-class-select"
                 label="Chọn lớp"
-                placeholder={teacherClasses.length ? "Chọn lớp" : "Giáo viên chưa có lớp"}
+                placeholder={classes.length ? "Chọn lớp" : "Chưa có lớp"}
                 searchPlaceholder="Gõ tên lớp để tìm..."
                 options={classFilterOptions}
                 value={selectedClass?.id ?? ""}
@@ -3463,7 +3463,7 @@ function AdminAttendanceDashboard() {
                 }}
                 className="w-full"
                 triggerClassName="h-[38px] rounded-lg px-3 text-[13px] font-semibold"
-                disabled={teacherClasses.length === 0}
+                disabled={classes.length === 0}
               />
             </div>
 
