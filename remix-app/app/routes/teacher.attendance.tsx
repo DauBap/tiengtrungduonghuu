@@ -32,6 +32,7 @@ import {
 import { shouldPromptForMidtermReview } from "~/lib/midterm-review";
 import { prisma } from "~/lib/prisma.server";
 import { requireRole } from "~/lib/session.server";
+import { getClassAttendanceSummary } from "~/lib/class-attendance";
 import { toast } from "sonner";
 
 type AttendanceStatus = "present" | "late" | "excused" | "unexcused" | "absent" | null;
@@ -1425,6 +1426,7 @@ export default function TeacherAttendance() {
   const [studentSearch, setStudentSearch] = useState("");
   const [editingSessionField, setEditingSessionField] = useState<EditingSessionField | null>(null);
   const [showSaveSuccess, setShowSaveSuccess] = useState(false);
+  const [showClassAttendanceSummary, setShowClassAttendanceSummary] = useState(false);
   const modalTriggerRef = useRef<HTMLButtonElement | null>(null);
   const previousMidtermReviewFetcherState = useRef(midtermReviewFetcher.state);
 
@@ -1433,6 +1435,31 @@ export default function TeacherAttendance() {
   }, [classes]);
 
   const selectedClass = draftClasses.find((classItem) => classItem.id === selectedClassId) ?? draftClasses[0];
+  const classAttendanceSummary = useMemo(() => {
+    if (!showClassAttendanceSummary || !selectedClass) return null;
+
+    const sessions = selectedClass.sessions.filter((session) => !session.pendingDelete);
+    const students = selectedClass.students.map((student) => {
+      const attendance = getClassAttendanceSummary(sessions.map((session) => {
+        const status = session.records[student.id]?.status;
+        if (status === "present") return "PRESENT";
+        if (status === "late") return "LATE";
+        if (status == null) return null;
+        return "ABSENT";
+      }));
+      return { ...student, ...attendance };
+    });
+    const totalAttendanceChecks = sessions.length * students.length;
+    const attendedSessions = students.reduce((total, student) => total + student.attendedSessions, 0);
+
+    return {
+      students,
+      totalSessions: sessions.length,
+      averagePercentage: totalAttendanceChecks > 0
+        ? Math.round((attendedSessions / totalAttendanceChecks) * 100)
+        : 0,
+    };
+  }, [selectedClass, showClassAttendanceSummary]);
   const todayDate = getVietnameseDateString();
   const activeSession = selectedClass?.sessions.find((session) => session.id === activeSessionId);
   const savePayload = useMemo(
@@ -1806,23 +1833,28 @@ export default function TeacherAttendance() {
               <label htmlFor="attendance-class" className="mb-1.5 block text-xs font-semibold text-muted-foreground">
                 Chọn lớp học cần quản lý điểm danh
               </label>
-              <select
-                id="attendance-class"
+              <Select
                 value={selectedClass?.id ?? ""}
                 disabled={classes.length === 0}
-                onChange={(event) => {
-                  setSelectedClassId(event.target.value);
+                onValueChange={(classId) => {
+                  setSelectedClassId(classId);
                   setSessionSearch("");
                 }}
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                {classes.length === 0 && <option value="">Chưa có lớp được phân công</option>}
-                {classes.map((classItem) => (
-                  <option key={classItem.id} value={classItem.id}>
-                    {classItem.name} · {classItem.level}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger
+                  id="attendance-class"
+                  className="h-10 w-full"
+                >
+                  <SelectValue placeholder="Chưa có lớp được phân công" />
+                </SelectTrigger>
+                <SelectContent>
+                  {classes.map((classItem) => (
+                    <SelectItem key={classItem.id} value={classItem.id}>
+                      {classItem.name} · {classItem.level}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="md:col-span-3">
@@ -1868,6 +1900,70 @@ export default function TeacherAttendance() {
           </div>
         </section>
 
+        {classAttendanceSummary && (
+          <section
+            id="class-attendance-summary"
+            aria-label="Tổng chuyên cần lớp"
+            className="overflow-hidden rounded-xl border bg-card"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3.5 sm:px-5">
+              <div>
+                <h2 className="text-sm font-bold">Tổng chuyên cần lớp</h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {classAttendanceSummary.students.length} học viên · {classAttendanceSummary.totalSessions} buổi học
+                  · Có mặt gồm cả đi muộn
+                </p>
+              </div>
+              {classAttendanceSummary.totalSessions > 0 && classAttendanceSummary.students.length > 0 && (
+                <p className="text-sm text-muted-foreground">
+                  Tỷ lệ tham gia toàn lớp:{" "}
+                  <strong className="font-semibold tabular-nums text-foreground">
+                    {classAttendanceSummary.averagePercentage}%
+                  </strong>
+                </p>
+              )}
+            </div>
+
+            {classAttendanceSummary.totalSessions === 0 ? (
+              <p className="px-4 py-6 text-center text-sm text-muted-foreground">
+                Lớp chưa có buổi học để tổng hợp chuyên cần.
+              </p>
+            ) : classAttendanceSummary.students.length === 0 ? (
+              <p className="px-4 py-6 text-center text-sm text-muted-foreground">
+                Lớp chưa có học viên đang theo học.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[520px] border-collapse text-left text-sm">
+                  <caption className="sr-only">
+                    Tổng số buổi có mặt và tỷ lệ chuyên cần của từng học viên lớp {selectedClass?.name}
+                  </caption>
+                  <thead>
+                    <tr className="border-b bg-muted/40 text-xs font-semibold text-muted-foreground">
+                      <th scope="col" className="w-14 px-4 py-3 text-right">STT</th>
+                      <th scope="col" className="px-3 py-3">Học viên</th>
+                      <th scope="col" className="px-3 py-3">Số buổi tham gia</th>
+                      <th scope="col" className="px-4 py-3 text-right">Chuyên cần</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {classAttendanceSummary.students.map((student, index) => (
+                      <tr key={student.id}>
+                        <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{index + 1}</td>
+                        <th scope="row" className="px-3 py-3 font-medium">{student.name}</th>
+                        <td className="px-3 py-3 tabular-nums">
+                          {student.attendedSessions}/{student.totalSessions} buổi
+                        </td>
+                        <td className="px-4 py-3 text-right font-semibold tabular-nums">{student.percentage}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
+
         <section aria-label="Danh sách buổi học" className="overflow-hidden rounded-xl border bg-card shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3.5 sm:px-5">
             <div className="flex items-center gap-2.5">
@@ -1878,6 +1974,17 @@ export default function TeacherAttendance() {
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant={showClassAttendanceSummary ? "secondary" : "outline"}
+                disabled={!selectedClass}
+                aria-expanded={showClassAttendanceSummary}
+                aria-controls={showClassAttendanceSummary ? "class-attendance-summary" : undefined}
+                onClick={() => setShowClassAttendanceSummary((visible) => !visible)}
+              >
+                <ClipboardCheck className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                {showClassAttendanceSummary ? "Ẩn tổng chuyên cần" : "Tổng chuyên cần lớp"}
+              </Button>
               <Button
                 type="button"
                 disabled={!selectedClass || fetcher.state !== "idle"}
