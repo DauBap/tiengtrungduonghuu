@@ -149,7 +149,7 @@ export async function action({ request }: ActionFunctionArgs) {
         ...requestTeacherIds,
         ...student.enrollments
           .map(({ class: studentClass }) => studentClass?.teacherId)
-          .filter((teacherId): teacherId is string => teacherId !== null),
+          .filter((teacherId): teacherId is string => typeof teacherId === "string"),
       ])];
       if (teacherIds.length > 0) {
         await tx.userNotification.createMany({
