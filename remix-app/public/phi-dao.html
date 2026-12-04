@@ -1515,12 +1515,17 @@
                 }
                 return out.replace(/[^a-zv]/g, '');
             },
-            // Tạo các biến thể chấp nhận được (ví dụ lvyou chấp nhận cả luyou)
+            // Tách các cách đọc thay thế trước khi tạo biến thể nhập.
             getAcceptedVariants(pinyinWithTones) {
-                const base = this.normalize(pinyinWithTones);
-                const variants = new Set([base]);
-                if (base.includes('v')) {
-                    variants.add(base.replace(/v/g, 'u'));
+                const variants = new Set();
+                const readings = String(pinyinWithTones || '').split(/\s*\/\s*/);
+                for (const reading of readings) {
+                    const base = this.normalize(reading);
+                    if (!base) continue;
+                    variants.add(base);
+                    if (base.includes('v')) {
+                        variants.add(base.replace(/v/g, 'u'));
+                    }
                 }
                 return Array.from(variants);
             }
