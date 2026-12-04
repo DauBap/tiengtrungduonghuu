@@ -19,7 +19,7 @@ export default function StudentPhiDaoRoute() {
   const { user } = useLoaderData<typeof loader>();
 
   return (
-    <AppShell user={user} fullBleed>
+    <AppShell user={user} fullBleed showNotificationTrigger={false}>
       <div className="h-[calc(100dvh-4rem)] w-full overflow-hidden bg-[#080d19] lg:h-dvh">
         <iframe
           src="/phi-dao.html?embedded=student"

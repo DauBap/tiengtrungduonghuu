@@ -37,7 +37,13 @@ function formatNotificationMessage(notification: NotificationItem) {
   return notification.message.replace(": ", ":\n• ").replace(/; /g, "\n• ");
 }
 
-export function GradingNotifications({ attendanceLayout = false }: { attendanceLayout?: boolean }) {
+export function GradingNotifications({
+  attendanceLayout = false,
+  showTrigger = true,
+}: {
+  attendanceLayout?: boolean;
+  showTrigger?: boolean;
+}) {
   const navigate = useNavigate();
   const listFetcher = useFetcher<NotificationList>();
   const markFetcher = useFetcher<MarkNotificationResult>();
@@ -166,6 +172,8 @@ export function GradingNotifications({ attendanceLayout = false }: { attendanceL
 
   const notifications = listFetcher.data?.notifications ?? [];
   const unreadCount = listFetcher.data?.unreadCount ?? 0;
+
+  if (!showTrigger) return null;
 
   return (
     <div className={`fixed right-4 z-50 ${attendanceLayout ? "top-[68px] lg:top-3" : "top-3"}`}>

@@ -328,6 +328,25 @@
             line-height: 1.1;
         }
 
+        .arena-target-hanzi.is-pinyin,
+        .arena-target-hanzi.is-meaning {
+            display: block;
+            max-width: min(68vw, 560px);
+            font-family: var(--font-ui);
+            overflow-wrap: anywhere;
+            text-align: center;
+        }
+
+        .arena-target-hanzi.is-pinyin {
+            font-size: clamp(23px, 3vw, 34px);
+            line-height: 1.2;
+        }
+
+        .arena-target-hanzi.is-meaning {
+            font-size: clamp(18px, 2.2vw, 25px);
+            line-height: 1.25;
+        }
+
         .arena-target-hint {
             margin-top: 5px;
             color: #c3ccda;
@@ -1026,15 +1045,15 @@
                         <div class="grid grid-cols-4 gap-1.5">
                             <button onclick="Lobby.setDisplayType('han_pin')" id="dispBtn-han_pin" class="py-2 px-1 rounded-xl border text-center transition">
                                 <div class="font-cn font-bold text-xs sm:text-sm">汉 + pīn</div>
-                                <div class="text-[11px] text-slate-200">Hán & Pinyin</div>
+                                <div class="text-[11px] text-slate-200">Nhập Pinyin</div>
                             </button>
                             <button onclick="Lobby.setDisplayType('han')" id="dispBtn-han" class="py-2 px-1 rounded-xl border text-center transition">
                                 <div class="font-cn font-bold text-xs sm:text-sm">汉</div>
-                                <div class="text-[11px] text-slate-200">Chỉ chữ Hán</div>
+                                <div class="text-[11px] text-slate-200">Nhập Pinyin</div>
                             </button>
                             <button onclick="Lobby.setDisplayType('pin')" id="dispBtn-pin" class="py-2 px-1 rounded-xl border text-center transition">
                                 <div class="font-bold text-xs sm:text-sm">pīn</div>
-                                <div class="text-[11px] text-slate-200">Chỉ Pinyin</div>
+                                <div class="text-[11px] text-slate-200">Nhập chữ Hán</div>
                             </button>
                             <button onclick="Lobby.setDisplayType('meaning')" id="dispBtn-meaning" class="py-2 px-1 rounded-xl border text-center transition">
                                 <div class="font-bold text-xs sm:text-sm">Nghĩa</div>
@@ -1181,15 +1200,16 @@
                 </div>
             </div>
 
-            <!-- Bottom Area: Pinyin Input Box & Virtual Keyboard -->
+            <!-- Bottom Area: Answer Input & Virtual Keyboard -->
             <div class="flex flex-col items-center gap-2 pointer-events-auto w-full">
 
-                <!-- Pinyin Input Pill -->
+                <!-- Answer Input Pill -->
                 <div id="inputWrapper" class="relative w-full max-w-md flex items-center">
                     <div class="absolute left-3.5 text-pink-400">
                         <i class="fa-solid fa-feather-pointed"></i>
                     </div>
                     <input id="pinyinInput" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                        aria-label="Nhập đáp án"
                         placeholder="Gõ Pinyin (vd: nihao, lvyou)..."
                         class="w-full pl-10 pr-20 py-2.5 sm:py-3 rounded-2xl bg-slate-950/90 border-2 border-pink-500/60 focus:border-pink-400 text-center text-lg sm:text-xl font-bold tracking-wider text-white placeholder-slate-500 focus:outline-none shadow-2xl shadow-pink-500/20">
                     <button onclick="Game.triggerManualFire()" id="manualFireBtn" class="hidden absolute right-2 px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs rounded-xl transition">
@@ -1474,7 +1494,7 @@
                     <button onclick="UI.closeModal('guideModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
                 </div>
                 <ul class="space-y-2.5 text-xs sm:text-sm text-slate-200 list-disc pl-5">
-                    <li><strong>Phóng phi đao tự động:</strong> Nhìn chữ Hán đang rơi và gõ Pinyin không dấu (ví dụ <code class="text-amber-300">你好</code> → gõ <code class="text-emerald-300">nihao</code>). Gõ đủ chữ, gấu trúc tự động phóng phi đao tiêu diệt mục tiêu!</li>
+                    <li><strong>Trả lời theo kiểu đã chọn:</strong> Với <em>Nhập Pinyin</em>, nhìn chữ Hán và gõ Pinyin không dấu (ví dụ <code class="text-amber-300">你好</code> → gõ <code class="text-emerald-300">nihao</code>). Với <em>Nhập chữ Hán</em>, nhìn Pinyin và nhập chữ Hán bằng bộ gõ tiếng Trung. Gấu trúc tự động phóng phi đao khi bạn nhập đúng!</li>
                     <li><strong>Âm ü đặc biệt:</strong> Có thể gõ <code class="text-pink-300">v</code> hoặc <code class="text-pink-300">u</code> thay cho <code class="text-pink-300">ü</code> (ví dụ <code class="text-amber-300">旅游</code> → gõ <code class="text-emerald-300">lvyou</code> hoặc <code class="text-emerald-300">luyou</code>).</li>
                     <li><strong>Xử lý trùng tiền tố:</strong> Nếu trên màn hình có cả <code class="text-amber-300">中 (zhong)</code> và <code class="text-amber-300">中国 (zhongguo)</code>, khi gõ xong <code class="text-emerald-300">zhong</code> bạn có thể nhấn <strong>Space</strong> hoặc <strong>Enter</strong> để bắn từ ngắn ngay, hoặc gõ tiếp <code class="text-emerald-300">guo</code> để bắn từ dài.</li>
                     <li><strong>Phát âm tự động:</strong> Mỗi khi tiêu diệt từ hoặc để từ rơi chạm đáy, hệ thống sẽ tự động đọc chuẩn tiếng Trung phổ thông để bạn ghi nhớ.</li>
@@ -2089,6 +2109,40 @@
                 return hskVocab;
             },
 
+            updateLobbyPreview(word) {
+                const target = document.getElementById('lobbyTargetHanzi');
+                const hint = document.getElementById('lobbyTargetHint');
+                const displayType = this.displayType;
+
+                target.classList.remove('is-pinyin', 'is-meaning');
+                target.classList.toggle('font-cn', displayType === 'han_pin' || displayType === 'han');
+
+                if (!word) {
+                    target.textContent = '—';
+                    hint.textContent = this.scopeMode === 'multi' && this.selectedLessons.size === 0
+                        ? 'Chọn ít nhất một bài có từ vựng.'
+                        : 'Chưa có từ vựng trong phạm vi đã chọn.';
+                    hint.classList.remove('hidden');
+                    return;
+                }
+
+                if (displayType === 'pin') {
+                    target.textContent = word.pinyin;
+                    target.classList.add('is-pinyin');
+                    hint.textContent = '';
+                    hint.classList.add('hidden');
+                } else if (displayType === 'meaning') {
+                    target.textContent = word.meaning;
+                    target.classList.add('is-meaning');
+                    hint.textContent = '';
+                    hint.classList.add('hidden');
+                } else {
+                    target.textContent = word.hanzi;
+                    hint.textContent = displayType === 'han_pin' ? word.pinyin : '';
+                    hint.classList.toggle('hidden', displayType !== 'han_pin');
+                }
+            },
+
             updateFilteredStats() {
                 const words = this.getFilteredWords();
                 const totalWords = words.length;
@@ -2097,13 +2151,7 @@
                 document.getElementById('statTotalWords').textContent = totalWords;
                 document.getElementById('statTotalStages').textContent = totalStages;
                 if (this.vocabularyStatus === 'ready') {
-                    const previewWord = words[0];
-                    document.getElementById('lobbyTargetHanzi').textContent = previewWord?.hanzi || '—';
-                    document.getElementById('lobbyTargetHint').textContent = previewWord
-                        ? `${previewWord.pinyin} · ${previewWord.meaning}`
-                        : this.scopeMode === 'multi' && this.selectedLessons.size === 0
-                            ? 'Chọn ít nhất một bài có từ vựng.'
-                            : 'Chưa có từ vựng trong phạm vi đã chọn.';
+                    this.updateLobbyPreview(words[0]);
                 }
 
                 const stats = Storage.getStats();
@@ -2199,6 +2247,28 @@
 
             setDisplayType(type) {
                 this.displayType = type;
+                const hanziAnswerMode = type === 'pin';
+                const meaningMode = type === 'meaning';
+                const input = document.getElementById('pinyinInput');
+                input.placeholder = hanziAnswerMode
+                    ? 'Nhập chữ Hán bằng bộ gõ tiếng Trung...'
+                    : meaningMode
+                        ? 'Gõ Pinyin theo nghĩa tiếng Việt trên màn hình...'
+                        : 'Gõ Pinyin (vd: nihao, lvyou)...';
+                input.setAttribute('aria-label', hanziAnswerMode
+                    ? 'Nhập đáp án bằng chữ Hán'
+                    : meaningMode
+                        ? 'Nhập Pinyin theo nghĩa tiếng Việt gợi ý'
+                        : 'Nhập đáp án bằng Pinyin');
+                if (hanziAnswerMode) {
+                    input.setAttribute('lang', 'zh-CN');
+                    VirtualKeyboard.visible = false;
+                } else {
+                    input.removeAttribute('lang');
+                }
+                document.getElementById('btnVkbToggle').classList.toggle('hidden', hanziAnswerMode);
+                document.getElementById('virtualKeyboard').classList.toggle('hidden', hanziAnswerMode || !VirtualKeyboard.visible);
+
                 ['han_pin', 'han', 'pin', 'meaning'].forEach(t => {
                     const btn = document.getElementById(`dispBtn-${t}`);
                     if (t === type) {
@@ -2207,6 +2277,9 @@
                         btn.className = 'py-2 px-1 rounded-xl border border-slate-700 bg-slate-900/70 text-slate-400 hover:text-white text-center transition';
                     }
                 });
+                if (this.vocabularyStatus === 'ready') {
+                    this.updateLobbyPreview(this.getFilteredWords()[0]);
+                }
             }
         };
 
@@ -2318,6 +2391,8 @@
             wrongKeyCount: 0,
             missedCount: 0,
             correctCharsTyped: 0,
+            isComposing: false,
+            lastComposedInput: null,
             elapsedTime: 0,
             remainingTime60: 60,
             spawnTimer: 0,
@@ -2380,12 +2455,31 @@
 
             bindInputEvents() {
                 const input = document.getElementById('pinyinInput');
+                input.addEventListener('compositionstart', () => {
+                    this.isComposing = true;
+                    this.lastComposedInput = null;
+                });
+
+                input.addEventListener('compositionend', (e) => {
+                    this.isComposing = false;
+                    const value = e.target.value;
+                    this.lastComposedInput = value;
+                    this.handleInput(value);
+                });
+
                 input.addEventListener('input', (e) => {
-                    this.handleInput(e.target.value);
+                    if (this.isComposing || e.isComposing) return;
+                    const value = e.target.value;
+                    if (this.lastComposedInput !== null) {
+                        const isDuplicate = value === this.lastComposedInput;
+                        this.lastComposedInput = null;
+                        if (isDuplicate) return;
+                    }
+                    this.handleInput(value);
                 });
 
                 input.addEventListener('keydown', (e) => {
-                    if (this.state !== 'playing') return;
+                    if (this.state !== 'playing' || this.isComposing || e.isComposing || e.keyCode === 229) return;
                     if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
                         this.triggerManualFire();
@@ -2435,7 +2529,9 @@
                 this.config = opts;
                 this.wordPool = opts.words.map(w => ({
                     ...w,
-                    variants: PinyinUtils.getAcceptedVariants(w.pinyin)
+                    variants: opts.displayType === 'pin'
+                        ? [String(w.hanzi || '').replace(/\s/g, '')]
+                        : PinyinUtils.getAcceptedVariants(w.pinyin)
                 }));
 
                 // Trộn ngẫu nhiên hàng đợi sinh từ
@@ -2453,6 +2549,8 @@
                 this.wrongKeyCount = 0;
                 this.missedCount = 0;
                 this.correctCharsTyped = 0;
+                this.isComposing = false;
+                this.lastComposedInput = null;
                 this.elapsedTime = 0;
                 this.remainingTime60 = 60;
                 this.spawnTimer = 0.4;
@@ -2578,11 +2676,18 @@
             },
 
             /**
-             * XỬ LÝ NHẬP PINYIN & CƠ CHẾ TIỀN TỐ THÔNG MINH
+             * XỬ LÝ ĐÁP ÁN & CƠ CHẾ TIỀN TỐ THÔNG MINH
              */
+            normalizeInput(rawVal) {
+                if (this.config.displayType === 'pin') {
+                    return String(rawVal || '').replace(/\s/g, '');
+                }
+                return PinyinUtils.normalize(rawVal);
+            },
+
             handleInput(rawVal) {
                 if (this.state !== 'playing') return;
-                const typed = PinyinUtils.normalize(rawVal);
+                const typed = this.normalizeInput(rawVal);
 
                 // Cập nhật highlight tiền tố cho tất cả mục tiêu đang rơi
                 this.activeTargets.forEach(t => {
@@ -2647,7 +2752,7 @@
             triggerManualFire() {
                 if (this.state !== 'playing') return;
                 const input = document.getElementById('pinyinInput');
-                const typed = PinyinUtils.normalize(input.value);
+                const typed = this.normalizeInput(input.value);
                 if (!typed) return;
 
                 if (this.pendingExactTarget && !this.pendingExactTarget.targeted) {

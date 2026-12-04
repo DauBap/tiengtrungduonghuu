@@ -8,14 +8,21 @@ interface AppShellProps {
   children: React.ReactNode;
   attendanceLayout?: boolean;
   fullBleed?: boolean;
+  showNotificationTrigger?: boolean;
 }
 
-export function AppShell({ user, children, attendanceLayout = false, fullBleed = false }: AppShellProps) {
+export function AppShell({
+  user,
+  children,
+  attendanceLayout = false,
+  fullBleed = false,
+  showNotificationTrigger = true,
+}: AppShellProps) {
   return (
     <div className={`flex min-h-screen ${attendanceLayout ? "flex-col bg-background lg:flex-row" : "bg-background"}`}>
       {user.role !== "admin" && <PresenceTracker />}
       <AppSidebar user={user} />
-      <GradingNotifications />
+      <GradingNotifications showTrigger={showNotificationTrigger} />
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
         {attendanceLayout ? children : (
           <main className={fullBleed
