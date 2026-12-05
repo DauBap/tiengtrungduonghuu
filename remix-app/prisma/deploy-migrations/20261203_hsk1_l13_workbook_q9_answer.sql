@@ -3,88 +3,108 @@ DECLARE
   target_block_id text;
   target_section_index integer;
   target_question_index integer;
-  correct_answer_id text;
-  incorrect_answer_id text;
-  current_answer_id text;
+  option_a_id text;
+  option_b_id text;
+  option_c_id text;
   candidate_count integer;
-  final_answer_id text;
+  final_question jsonb;
   updated_count integer;
 BEGIN
   SELECT
     count(*)::integer,
-    max(b.id),
-    max((section.ordinality - 1)::integer),
-    max((question.ordinality - 1)::integer),
-    max(option_a.option->>'id'),
-    max(option_b.option->>'id'),
-    max(question.item->>'correctAnswer')
+    max(block_row.id),
+    max((section_row.ordinality - 1)::integer),
+    max((question_row.ordinality - 1)::integer),
+    max(option_ids.option_a_id),
+    max(option_ids.option_b_id),
+    max(option_ids.option_c_id)
   INTO
     candidate_count,
     target_block_id,
     target_section_index,
     target_question_index,
-    correct_answer_id,
-    incorrect_answer_id,
-    current_answer_id
-  FROM "Course" c
-  JOIN "Lesson" l ON l."courseId" = c.id
-  JOIN "LearningBlock" b ON b."lessonId" = l.id AND b.type = 'WORKBOOK'
-  CROSS JOIN LATERAL jsonb_array_elements(b.config->'sections')
-    WITH ORDINALITY AS section(item, ordinality)
-  CROSS JOIN LATERAL jsonb_array_elements(section.item->'questions')
-    WITH ORDINALITY AS question(item, ordinality)
-  JOIN LATERAL jsonb_array_elements(question.item->'options') AS option_a(option)
-    ON option_a.option->>'label' = 'A' AND option_a.option->>'text' = '问问题'
-  JOIN LATERAL jsonb_array_elements(question.item->'options') AS option_b(option)
-    ON option_b.option->>'label' = 'B' AND option_b.option->>'text' = '找人玩'
-  WHERE c.code = 'HSK1-3.0'
-    AND l."order" = 13
-    AND question.item->>'number' = '9';
+    option_a_id,
+    option_b_id,
+    option_c_id
+  FROM "Course" course_row
+  JOIN "Lesson" lesson_row ON lesson_row."courseId" = course_row.id
+  JOIN "LearningBlock" block_row
+    ON block_row."lessonId" = lesson_row.id
+    AND block_row.type = 'WORKBOOK'
+  CROSS JOIN LATERAL jsonb_array_elements(COALESCE(block_row.config->'sections', '[]'::jsonb))
+    WITH ORDINALITY AS section_row(item, ordinality)
+  CROSS JOIN LATERAL jsonb_array_elements(COALESCE(section_row.item->'questions', '[]'::jsonb))
+    WITH ORDINALITY AS question_row(item, ordinality)
+  CROSS JOIN LATERAL (
+    SELECT
+      max(option_row.item->>'id') FILTER (WHERE option_row.item->>'label' = 'A') AS option_a_id,
+      max(option_row.item->>'id') FILTER (WHERE option_row.item->>'label' = 'B') AS option_b_id,
+      max(option_row.item->>'id') FILTER (WHERE option_row.item->>'label' = 'C') AS option_c_id
+    FROM jsonb_array_elements(COALESCE(question_row.item->'options', '[]'::jsonb))
+      AS option_row(item)
+  ) AS option_ids
+  WHERE course_row.code = 'HSK1-3.0'
+    AND lesson_row."order" = 13
+    AND question_row.item->>'number' = '9';
 
   IF candidate_count <> 1 THEN
-    RAISE EXCEPTION 'Expected one HSK1-3.0 lesson 13 workbook question 9 with the expected options, found %', candidate_count;
+    RAISE EXCEPTION 'Expected one HSK1-3.0 lesson 13 workbook question 9, found %', candidate_count;
   END IF;
 
-  IF current_answer_id IS DISTINCT FROM correct_answer_id
-     AND current_answer_id IS DISTINCT FROM incorrect_answer_id THEN
-    RAISE EXCEPTION 'Unexpected current answer for HSK1-3.0 lesson 13 workbook question 9';
+  IF option_a_id IS NULL OR option_b_id IS NULL OR option_c_id IS NULL THEN
+    RAISE EXCEPTION 'Workbook question 9 is missing one or more answer option IDs';
   END IF;
 
-  IF current_answer_id = incorrect_answer_id THEN
-    UPDATE "LearningBlock"
-    SET config = jsonb_set(
+  UPDATE "LearningBlock"
+  SET config = jsonb_set(
+        jsonb_set(
           config,
           ARRAY[
             'sections',
             target_section_index::text,
             'questions',
             target_question_index::text,
-            'correctAnswer'
+            'options'
           ],
-          to_jsonb(correct_answer_id),
+          jsonb_build_array(
+            jsonb_build_object('id', option_a_id, 'label', 'A', 'text', '问问题', 'pinyin', 'wèn wèntí'),
+            jsonb_build_object('id', option_b_id, 'label', 'B', 'text', '找人玩', 'pinyin', 'zhǎo rén wán'),
+            jsonb_build_object('id', option_c_id, 'label', 'C', 'text', '看医生', 'pinyin', 'kàn yīshēng')
+          ),
           false
         ),
-        "updatedAt" = CURRENT_TIMESTAMP
-    WHERE id = target_block_id;
+        ARRAY[
+          'sections',
+          target_section_index::text,
+          'questions',
+          target_question_index::text,
+          'correctAnswer'
+        ],
+        to_jsonb(option_a_id),
+        false
+      ),
+      "updatedAt" = CURRENT_TIMESTAMP
+  WHERE id = target_block_id;
 
-    GET DIAGNOSTICS updated_count = ROW_COUNT;
-    IF updated_count <> 1 THEN
-      RAISE EXCEPTION 'Could not update HSK1-3.0 lesson 13 workbook question 9';
-    END IF;
+  GET DIAGNOSTICS updated_count = ROW_COUNT;
+  IF updated_count <> 1 THEN
+    RAISE EXCEPTION 'Could not update HSK1-3.0 lesson 13 workbook question 9';
   END IF;
 
-  SELECT config #>> ARRAY[
+  SELECT config #> ARRAY[
     'sections',
     target_section_index::text,
     'questions',
-    target_question_index::text,
-    'correctAnswer'
+    target_question_index::text
   ]
-  INTO final_answer_id
+  INTO final_question
   FROM "LearningBlock"
   WHERE id = target_block_id;
 
-  IF final_answer_id IS DISTINCT FROM correct_answer_id THEN
+  IF final_question->>'correctAnswer' IS DISTINCT FROM option_a_id
+     OR final_question->'options'->0->>'text' IS DISTINCT FROM '问问题'
+     OR final_question->'options'->1->>'text' IS DISTINCT FROM '找人玩'
+     OR final_question->'options'->2->>'text' IS DISTINCT FROM '看医生' THEN
     RAISE EXCEPTION 'Workbook question 9 answer verification failed';
   END IF;
 END $$;
