@@ -121,7 +121,7 @@
 					"questions": [
 						{
 							"number": 9,
-							"answer": "B",
+							"answer": "A",
 							"options": [
 								{ "label": "A", "text": "问问题", "pinyin": "wèn wèntí", "meaning": "hỏi câu hỏi" },
 								{

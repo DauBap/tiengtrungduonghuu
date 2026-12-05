@@ -31,6 +31,22 @@ test("uses admin-entered pinyin as the pronunciation reference and falls back fo
   );
 });
 
+test("splits concatenated admin pinyin into syllables and still flags different pronunciations", () => {
+  const referencePinyin = getPronunciationReferencePinyin([
+    { chinese: "今天回来这么多", pinyin: "jintian huilai zheme duo" },
+  ]);
+
+  assert.equal(referencePinyin, "jin tian hui lai zhe me duo");
+  assert.equal(
+    computePronunciationScore("今天回来这么多", "jin tian hui lai zhe me duo", referencePinyin),
+    100,
+  );
+  assert.equal(
+    comparePronunciationPinyin("今天回来这么多", "今天回来这么都", referencePinyin).at(-1)?.status,
+    "incorrect",
+  );
+});
+
 test("chooses the recognition candidate closest to the remaining pinyin script", () => {
   assert.equal(
     chooseClosestRecognitionCandidate(["他去学校", "她去上课"], "他去上课"),
@@ -150,6 +166,25 @@ test("aligns expected and recognized Chinese text and marks both sides of mistak
       { scriptCharacter: "好", spokenCharacter: "好", status: "correct" },
     ],
   );
+});
+
+test("ignores Chinese punctuation and whitespace without hiding real character mistakes", () => {
+  assert.deepEqual(
+    groupPronunciationTextMismatches(comparePronunciationText("你好，世界！", "你好 世界？")),
+    [],
+  );
+
+  const comparison = comparePronunciationText("你好，世界！", "你侯 世界？");
+
+  assert.deepEqual(groupPronunciationTextMismatches(comparison), [
+    { scriptText: "好", spokenText: "侯" },
+  ]);
+  assert.ok(comparison
+    .filter((item) => item.scriptCharacter && /[\p{P}\s]/u.test(item.scriptCharacter))
+    .every((item) => item.status === "correct"));
+  assert.ok(comparison
+    .filter((item) => item.spokenCharacter && /[\p{P}\s]/u.test(item.spokenCharacter))
+    .every((item) => item.status === "correct"));
 });
 
 test("keeps text comparisons grouped by script part, including extra recognized characters", () => {

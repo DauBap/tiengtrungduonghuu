@@ -116,7 +116,15 @@ export function getPronunciationReferencePinyin(
   scriptParts: readonly { chinese: string; pinyin: string }[],
 ) {
   return scriptParts
-    .map(({ chinese, pinyin }) => pinyin.trim() || toPinyinText(chinese))
+    .map(({ chinese, pinyin }) => {
+      const reference = pinyin.trim();
+      if (!reference) return toPinyinText(chinese);
+
+      const expectedSyllableCount = textToToneMarkedPinyin(chinese).length;
+      return textToToneMarkedPinyin(reference).length === expectedSyllableCount
+        ? reference
+        : toPinyinText(chinese);
+    })
     .filter(Boolean)
     .join(" ");
 }
@@ -318,20 +326,34 @@ export function comparePronunciationText(
 ): PronunciationTextComparison[] {
   const expected = Array.from(scriptText.normalize("NFC"));
   const actual = Array.from(spokenText.normalize("NFC"));
+  const isIgnorable = (character: string) => /[\p{P}\s]/u.test(character);
   const distances = Array.from(
     { length: expected.length + 1 },
     () => Array<number>(actual.length + 1).fill(0),
   );
 
-  for (let i = 0; i <= expected.length; i += 1) distances[i][0] = i;
-  for (let j = 0; j <= actual.length; j += 1) distances[0][j] = j;
+  for (let i = 1; i <= expected.length; i += 1) {
+    distances[i][0] = distances[i - 1][0] + (isIgnorable(expected[i - 1]) ? 0 : 1);
+  }
+  for (let j = 1; j <= actual.length; j += 1) {
+    distances[0][j] = distances[0][j - 1] + (isIgnorable(actual[j - 1]) ? 0 : 1);
+  }
 
   for (let i = 1; i <= expected.length; i += 1) {
     for (let j = 1; j <= actual.length; j += 1) {
+      const expectedIsIgnorable = isIgnorable(expected[i - 1]);
+      const actualIsIgnorable = isIgnorable(actual[j - 1]);
+      const substitutionCost = expected[i - 1] === actual[j - 1]
+        || (expectedIsIgnorable && actualIsIgnorable)
+        ? 0
+        : expectedIsIgnorable || actualIsIgnorable
+          ? Number.POSITIVE_INFINITY
+          : 1;
+
       distances[i][j] = Math.min(
-        distances[i - 1][j] + 1,
-        distances[i][j - 1] + 1,
-        distances[i - 1][j - 1] + (expected[i - 1] === actual[j - 1] ? 0 : 1),
+        distances[i - 1][j] + (expectedIsIgnorable ? 0 : 1),
+        distances[i][j - 1] + (actualIsIgnorable ? 0 : 1),
+        distances[i - 1][j - 1] + substitutionCost,
       );
     }
   }
@@ -340,39 +362,56 @@ export function comparePronunciationText(
   let i = expected.length;
   let j = actual.length;
   while (i > 0 || j > 0) {
+    const expectedCharacter = i > 0 ? expected[i - 1] : null;
+    const spokenCharacter = j > 0 ? actual[j - 1] : null;
+    const expectedIsIgnorable = expectedCharacter !== null && isIgnorable(expectedCharacter);
+    const spokenIsIgnorable = spokenCharacter !== null && isIgnorable(spokenCharacter);
+
     if (
       i > 0
       && j > 0
-      && expected[i - 1] === actual[j - 1]
+      && (
+        expected[i - 1] === actual[j - 1]
+        || (expectedIsIgnorable && spokenIsIgnorable)
+      )
       && distances[i][j] === distances[i - 1][j - 1]
     ) {
       comparison.push({
-        scriptCharacter: expected[i - 1],
-        spokenCharacter: actual[j - 1],
+        scriptCharacter: expectedCharacter,
+        spokenCharacter,
         status: "correct",
       });
       i -= 1;
       j -= 1;
-    } else if (i > 0 && j > 0 && distances[i][j] === distances[i - 1][j - 1] + 1) {
+    } else if (
+      i > 0
+      && j > 0
+      && !expectedIsIgnorable
+      && !spokenIsIgnorable
+      && distances[i][j] === distances[i - 1][j - 1] + 1
+    ) {
       comparison.push({
-        scriptCharacter: expected[i - 1],
-        spokenCharacter: actual[j - 1],
+        scriptCharacter: expectedCharacter,
+        spokenCharacter,
         status: "incorrect",
       });
       i -= 1;
       j -= 1;
-    } else if (i > 0 && distances[i][j] === distances[i - 1][j] + 1) {
+    } else if (
+      i > 0
+      && distances[i][j] === distances[i - 1][j] + (expectedIsIgnorable ? 0 : 1)
+    ) {
       comparison.push({
-        scriptCharacter: expected[i - 1],
+        scriptCharacter: expectedCharacter,
         spokenCharacter: null,
-        status: "missing",
+        status: expectedIsIgnorable ? "correct" : "missing",
       });
       i -= 1;
     } else {
       comparison.push({
         scriptCharacter: null,
-        spokenCharacter: actual[j - 1],
-        status: "extra",
+        spokenCharacter,
+        status: spokenIsIgnorable ? "correct" : "extra",
       });
       j -= 1;
     }
