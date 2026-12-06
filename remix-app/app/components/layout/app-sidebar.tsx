@@ -86,6 +86,7 @@ const ROLE_NAV: Record<UserRole, NavItem[]> = {
     { label: "Bài cần chấm", href: "/student/assignments", icon: ClipboardCheck },
     { label: "Lịch học", href: "/student/schedule", icon: CalendarDays },
     { label: "Khóa học của tôi", href: "/student/courses", icon: BookOpen },
+    { label: "Phi Đao", href: "/student/phi-dao", icon: Gamepad2 },
   ],
 };
 
