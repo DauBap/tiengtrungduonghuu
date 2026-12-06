@@ -4325,7 +4325,7 @@ export default function TeacherIndex() {
                     {selectedReviewAttempts.map((attempt, index) => {
                       const attemptGrades = attempt.answers.map((answer) => ({
                         answer,
-                        correct: reviewGradeOverrides[`${attempt.id}:${answer.questionId}`] ?? answer.correct,
+                        correct: reviewGradeOverrides[`${attempt.id}:${answer.questionId}`] ?? answer.correct ?? answer.suggestedCorrect,
                       }));
                       const gradedCount = attemptGrades.filter(({ correct }) => correct !== null).length;
                       const correctCount = attemptGrades.filter(({ correct }) => correct === true).length;
@@ -4402,13 +4402,9 @@ export default function TeacherIndex() {
                                         <Button
                                           type="button"
                                           size="sm"
+                                          aria-pressed={correct}
                                           variant={correct === true ? "default" : "outline"}
-                                          className={correct === true
-                                            ? undefined
-                                            : correct === null && answer.suggestedCorrect
-                                              ? "border-emerald-600 text-emerald-700 ring-1 ring-emerald-500/50 hover:bg-emerald-50 hover:text-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950/40"
-                                              : "hover:bg-primary hover:text-primary-foreground"}
-                                          title={correct === null && answer.suggestedCorrect ? "Gợi ý tự động: Đúng" : undefined}
+                                          className={correct === true ? "bg-success text-success-foreground hover:bg-success/90" : ""}
                                           onClick={() => {
                                             setReviewGradeOverrides((current) => ({
                                               ...current,
@@ -4418,20 +4414,12 @@ export default function TeacherIndex() {
                                           }}
                                         >
                                           <CheckCircle2 className="mr-1.5 h-4 w-4" />Đúng
-                                          {correct === null && answer.suggestedCorrect && (
-                                            <span className="ml-1 text-[10px] font-semibold uppercase tracking-wide">Gợi ý</span>
-                                          )}
                                         </Button>
                                         <Button
                                           type="button"
                                           size="sm"
+                                          aria-pressed={correct === false}
                                           variant={correct === false ? "destructive" : "outline"}
-                                          className={correct === false
-                                            ? undefined
-                                            : correct === null && !answer.suggestedCorrect
-                                              ? "border-rose-600 text-rose-700 ring-1 ring-rose-500/50 hover:bg-rose-50 hover:text-rose-800 dark:text-rose-300 dark:hover:bg-rose-950/40"
-                                              : "hover:bg-destructive hover:text-destructive-foreground"}
-                                          title={correct === null && !answer.suggestedCorrect ? "Gợi ý tự động: Sai" : undefined}
                                           onClick={() => {
                                             setReviewGradeOverrides((current) => ({
                                               ...current,
@@ -4441,11 +4429,11 @@ export default function TeacherIndex() {
                                           }}
                                         >
                                           <XCircle className="mr-1.5 h-4 w-4" />Sai
-                                          {correct === null && !answer.suggestedCorrect && (
-                                            <span className="ml-1 text-[10px] font-semibold uppercase tracking-wide">Gợi ý</span>
-                                          )}
                                         </Button>
                                       </div>
+                                      <span className="text-xs text-muted-foreground">
+                                        Tự chấm: <strong className="text-foreground">{answer.suggestedCorrect ? "Đúng" : "Sai"}</strong>
+                                      </span>
                                       <label
                                         htmlFor={`review-teacher-feedback-${attempt.id}-${answer.questionId}`}
                                         className="text-xs font-medium"
