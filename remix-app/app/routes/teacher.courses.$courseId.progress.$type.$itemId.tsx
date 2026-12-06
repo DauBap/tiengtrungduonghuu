@@ -236,6 +236,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
                   prompt: question.prompt,
                   answer,
                   correctAnswer: question.answer,
+                  suggestedCorrect: isReviewAnswerCorrect(answer, [question.answer, ...question.acceptedAnswers]),
                   correct: manuallyGraded
                     ? grade.correct
                     : attempt.status === "RETURNED"

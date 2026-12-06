@@ -4393,6 +4393,11 @@ export default function TeacherIndex() {
                                     </div>
                                   ) : (
                                     <div className="space-y-2 border-t pt-3">
+                                      {correct === null && (
+                                        <p className={`text-xs font-medium ${answer.suggestedCorrect ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300"}`}>
+                                          Gợi ý: {answer.suggestedCorrect ? "Đúng" : "Cần xem lại"}
+                                        </p>
+                                      )}
                                       <input
                                         type="hidden"
                                         name={`grade-${answer.questionId}`}
