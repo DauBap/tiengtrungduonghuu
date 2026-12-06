@@ -2857,23 +2857,25 @@ export default function TeacherIndex() {
                                         <td key={`review:${item.id}`} className="border-t px-1 py-2 text-center">
                                           {item.questionCount === 0 ? (
                                             <span className="text-muted-foreground">—</span>
-                                          ) : (
+                                          ) : review?.hasAttempt ? (
                                             <button
                                               type="button"
                                               aria-haspopup="dialog"
                                               aria-label={`Xem các lượt làm ${item.label} của ${student.student.name ?? student.student.email}`}
                                               onClick={() => openReviewProgress(item, student.student)}
-                                              title={`${item.label}: ${review?.status === "RETURNED" ? `${review.percentage}%` : review?.status === "GRADED" ? "Đã chấm · chờ trả" : review?.hasAttempt ? "Chờ chấm" : "Chưa làm"}`}
-                                              className={`min-w-12 rounded-md px-1.5 py-2 text-xs font-semibold transition-shadow hover:ring-2 hover:ring-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${lessonProgressTone(review?.percentage ?? 0)}`}
+                                              title={`${item.label}: ${review.status === "RETURNED" ? `${review.percentage}%` : review.status === "GRADED" ? "Đã chấm · chờ trả" : "Nhấn để chấm bài"}`}
+                                              className={`min-w-12 cursor-pointer rounded-md px-1.5 py-2 text-xs font-semibold transition-shadow hover:ring-2 hover:ring-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${review.percentage == null ? "bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-200" : lessonProgressTone(review.percentage)}`}
                                             >
-                                              {review?.percentage != null
+                                              {review.percentage != null
                                                 ? `${review.percentage}%`
-                                                : review?.status === "GRADED"
+                                                : review.status === "GRADED"
                                                   ? "Chờ trả"
-                                                  : review?.hasAttempt
-                                                    ? "Chờ chấm"
-                                                    : "—"}
+                                                  : "Chờ chấm"}
                                             </button>
+                                          ) : (
+                                            <span className="inline-flex min-w-12 justify-center rounded-md px-1.5 py-2 text-xs font-semibold text-muted-foreground">
+                                              —
+                                            </span>
                                           )}
                                         </td>
                                       );
@@ -3075,7 +3077,8 @@ export default function TeacherIndex() {
                                                 aria-haspopup="dialog"
                                                 aria-label={`${review.percentage != null ? `${review.percentage}%` : review.status === "GRADED" ? "Đã chấm, chờ trả kết quả" : "Đang chờ chấm"} và bài làm ${selectedReviewItem.label} của ${student.student.name ?? student.student.email}`}
                                                 onClick={() => openReviewProgress(selectedReviewItem, student.student)}
-                                                className={`min-w-16 rounded-md px-2.5 py-2 font-semibold tabular-nums transition-shadow hover:ring-2 hover:ring-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${lessonProgressTone(review.percentage ?? 0)}`}
+                                                title={review.percentage == null && review.status !== "GRADED" ? "Nhấn để chấm bài ôn tập" : undefined}
+                                                className={`min-w-16 cursor-pointer rounded-md px-2.5 py-2 font-semibold tabular-nums transition-shadow hover:ring-2 hover:ring-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${review.percentage == null ? "bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-200" : lessonProgressTone(review.percentage)}`}
                                               >
                                                 {review.percentage != null
                                                   ? `${review.percentage}%`
