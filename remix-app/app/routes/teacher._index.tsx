@@ -4393,11 +4393,6 @@ export default function TeacherIndex() {
                                     </div>
                                   ) : (
                                     <div className="space-y-2 border-t pt-3">
-                                      {correct === null && (
-                                        <p className={`text-xs font-medium ${answer.suggestedCorrect ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300"}`}>
-                                          Gợi ý: {answer.suggestedCorrect ? "Đúng" : "Cần xem lại"}
-                                        </p>
-                                      )}
                                       <input
                                         type="hidden"
                                         name={`grade-${answer.questionId}`}
@@ -4408,7 +4403,12 @@ export default function TeacherIndex() {
                                           type="button"
                                           size="sm"
                                           variant={correct === true ? "default" : "outline"}
-                                          className={correct === true ? undefined : "hover:bg-primary hover:text-primary-foreground"}
+                                          className={correct === true
+                                            ? undefined
+                                            : correct === null && answer.suggestedCorrect
+                                              ? "border-emerald-600 text-emerald-700 ring-1 ring-emerald-500/50 hover:bg-emerald-50 hover:text-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950/40"
+                                              : "hover:bg-primary hover:text-primary-foreground"}
+                                          title={correct === null && answer.suggestedCorrect ? "Gợi ý tự động: Đúng" : undefined}
                                           onClick={() => {
                                             setReviewGradeOverrides((current) => ({
                                               ...current,
@@ -4418,12 +4418,20 @@ export default function TeacherIndex() {
                                           }}
                                         >
                                           <CheckCircle2 className="mr-1.5 h-4 w-4" />Đúng
+                                          {correct === null && answer.suggestedCorrect && (
+                                            <span className="ml-1 text-[10px] font-semibold uppercase tracking-wide">Gợi ý</span>
+                                          )}
                                         </Button>
                                         <Button
                                           type="button"
                                           size="sm"
                                           variant={correct === false ? "destructive" : "outline"}
-                                          className={correct === false ? undefined : "hover:bg-destructive hover:text-destructive-foreground"}
+                                          className={correct === false
+                                            ? undefined
+                                            : correct === null && !answer.suggestedCorrect
+                                              ? "border-rose-600 text-rose-700 ring-1 ring-rose-500/50 hover:bg-rose-50 hover:text-rose-800 dark:text-rose-300 dark:hover:bg-rose-950/40"
+                                              : "hover:bg-destructive hover:text-destructive-foreground"}
+                                          title={correct === null && !answer.suggestedCorrect ? "Gợi ý tự động: Sai" : undefined}
                                           onClick={() => {
                                             setReviewGradeOverrides((current) => ({
                                               ...current,
@@ -4433,6 +4441,9 @@ export default function TeacherIndex() {
                                           }}
                                         >
                                           <XCircle className="mr-1.5 h-4 w-4" />Sai
+                                          {correct === null && !answer.suggestedCorrect && (
+                                            <span className="ml-1 text-[10px] font-semibold uppercase tracking-wide">Gợi ý</span>
+                                          )}
                                         </Button>
                                       </div>
                                       <label
