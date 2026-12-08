@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useFetcher, useLoaderData } from "react-router";
-import { Check, ChevronLeft, ChevronRight, Search, SkipForward } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Loader2, Search, SkipForward } from "lucide-react";
 import { AppShell } from "~/components/layout/app-shell";
 import { Overlay } from "~/components/common/overlay";
 import { normalizeFilterSearch, SearchableDropdown } from "~/components/common/searchable-dropdown";
@@ -353,26 +353,26 @@ export default function AdminMidtermReviews() {
             >
               <table className="w-full min-w-[1280px] table-fixed border-collapse text-left xl:min-w-0">
                 <colgroup>
-                  <col className="w-[18%]" />
                   <col className="w-[16%]" />
-                  <col className="w-[14%]" />
+                  <col className="w-[18%]" />
+                  <col className="w-[13%]" />
+                  <col className="w-[8%]" />
+                  <col className="w-[18%]" />
+                  <col className="w-[18%]" />
                   <col className="w-[9%]" />
-                  <col className="w-[13%]" />
-                  <col className="w-[17%]" />
-                  <col className="w-[13%]" />
                 </colgroup>
                 <thead className="sticky top-0 z-10 bg-muted/90">
                   <tr className="border-b">
-                    <th scope="col" className="break-words border-r px-2 py-2.5 text-xs font-semibold text-muted-foreground">Học viên</th>
-                    <th scope="col" className="break-words border-r px-2 py-2.5 text-xs font-semibold text-muted-foreground">Lớp</th>
-                    <th scope="col" className="break-words border-r px-2 py-2.5 text-xs font-semibold text-muted-foreground">Giáo viên</th>
-                    <th scope="col" className="break-words border-r px-2 py-2.5 text-xs font-semibold text-muted-foreground">Khóa học</th>
-                    <th scope="col" className="break-words border-r px-2 py-2.5 text-xs font-semibold text-muted-foreground">Mốc</th>
-                    <th scope="col" className="break-words border-r px-2 py-2.5 text-xs font-semibold text-muted-foreground">Đánh giá của giáo viên</th>
+                    <th scope="col" className="break-words border-r px-2 py-2 text-[11px] font-semibold text-muted-foreground">Học viên</th>
+                    <th scope="col" className="break-words border-r px-2 py-2 text-[11px] font-semibold text-muted-foreground">Lớp</th>
+                    <th scope="col" className="break-words border-r px-2 py-2 text-[11px] font-semibold text-muted-foreground">Giáo viên</th>
+                    <th scope="col" className="break-words border-r px-2 py-2 text-[11px] font-semibold text-muted-foreground">Khóa học</th>
+                    <th scope="col" className="break-words border-r px-2 py-2 text-[11px] font-semibold text-muted-foreground">Mốc</th>
+                    <th scope="col" className="break-words border-r px-2 py-2 text-[11px] font-semibold text-muted-foreground">Đánh giá của giáo viên</th>
                     {statusTab === "pending" ? (
-                      <th scope="col" className="break-words px-2 py-2.5 text-xs font-semibold text-muted-foreground">Hành động</th>
+                      <th scope="col" className="break-words px-2 py-2 text-[11px] font-semibold text-muted-foreground">Hành động</th>
                     ) : (
-                      <th scope="col" className="break-words px-2 py-2.5 text-xs font-semibold text-muted-foreground">Ghi chú admin</th>
+                      <th scope="col" className="break-words px-2 py-2 text-[11px] font-semibold text-muted-foreground">Ghi chú admin</th>
                     )}
                   </tr>
                 </thead>
@@ -381,61 +381,65 @@ export default function AdminMidtermReviews() {
                     const teacher = review.teacher ?? review.classroom.teacher;
                     return (
                       <tr key={review.id} className="hover:bg-muted/20">
-                        <th scope="row" className="break-words border-r px-2 py-3 text-sm font-medium">
+                        <th scope="row" className="break-words border-r px-2 py-2 text-xs font-medium leading-4">
                           <span>{review.student.name}</span>
-                          <span className="mt-0.5 block break-words text-xs font-normal text-muted-foreground">
+                          <span className="mt-0.5 block break-words text-[10px] font-normal leading-4 text-muted-foreground">
                             {review.student.phone || review.student.email || "Chưa có thông tin liên hệ"}
                           </span>
                         </th>
-                        <td className="break-words border-r px-2 py-3 text-sm">{review.classroom.name}</td>
-                        <td className="break-words border-r px-2 py-3 text-sm">{teacher?.name ?? "Không còn tài khoản"}</td>
-                        <td className="break-words border-r px-2 py-3 text-sm">HSK {review.classroom.course.hskLevel}</td>
-                        <td className="break-words border-r px-2 py-3 text-sm">
+                        <td className="break-words border-r px-2 py-2 text-xs leading-4">{review.classroom.name}</td>
+                        <td className="break-words border-r px-2 py-2 text-xs leading-4">{teacher?.name ?? "Không còn tài khoản"}</td>
+                        <td className="break-words border-r px-2 py-2 text-xs leading-4">HSK {review.classroom.course.hskLevel}</td>
+                        <td className="break-words border-r px-2 py-2 text-xs leading-4">
                           Buổi {review.sessionNumber}
-                          <span className="mt-0.5 block text-xs text-muted-foreground">
+                          <span className="mt-0.5 block text-[10px] leading-4 text-muted-foreground">
                             Cập nhật {formatReviewDate(review.updatedAt)}
                           </span>
                         </td>
-                        <td className="border-r px-2 py-3">
-                          <span className={`inline-flex max-w-full flex-wrap break-words rounded-full px-2.5 py-1 text-xs font-medium ${getReviewStatusTone(review.status)}`}>
+                        <td className="border-r px-2 py-2">
+                          <span className={`inline-flex max-w-full flex-wrap break-words rounded-full px-2.5 py-1 text-[11px] font-medium ${getReviewStatusTone(review.status)}`}>
                             {getReviewStatusLabel(review.status)}
                           </span>
                         </td>
                         {statusTab === "pending" ? (
-                          <td className="px-2 py-3">
-                            <div className="flex flex-wrap items-center gap-2">
+                          <td className="px-2 py-2">
+                            <div className="flex items-center gap-1">
                               {([
                                 { value: "PROCESSED", label: "Đã xử lý" },
                                 { value: "SKIPPED", label: "Bỏ qua" },
                               ] as const).map(({ value, label }) => {
                                 const isSaving = savingReviewId === review.id;
+                                const isCurrentActionSaving = isSaving
+                                  && actionFetcher.formData?.get("adminAction") === value;
                                 return (
                                   <Button
                                     key={value}
                                     type="button"
                                     variant={value === "PROCESSED" ? "default" : "outline"}
-                                    size="sm"
+                                    size="icon"
                                     disabled={isSaving}
+                                    aria-label={isCurrentActionSaving ? `Đang lưu: ${label}` : label}
+                                    title={label}
                                     className={value === "PROCESSED"
-                                      ? "h-9 gap-1.5 rounded-lg border border-emerald-700 bg-emerald-700 px-3 text-white shadow-sm hover:border-emerald-800 hover:bg-emerald-800 dark:border-emerald-600 dark:bg-emerald-700 dark:text-white dark:hover:bg-emerald-600"
-                                      : "h-9 gap-1.5 rounded-lg border-amber-300 bg-amber-50 px-3 text-amber-950 shadow-sm hover:border-amber-400 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100 dark:hover:bg-amber-950/70"}
+                                      ? "h-9 w-9 shrink-0 rounded-lg border border-emerald-700 bg-emerald-700 p-0 text-white shadow-sm hover:border-emerald-800 hover:bg-emerald-800 dark:border-emerald-600 dark:bg-emerald-700 dark:text-white dark:hover:bg-emerald-600"
+                                      : "h-9 w-9 shrink-0 rounded-lg border-amber-300 bg-amber-50 p-0 text-amber-950 shadow-sm hover:border-amber-400 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100 dark:hover:bg-amber-950/70"}
                                     onClick={() => {
                                       setPendingAdminAction({ reviewId: review.id, adminAction: value });
                                       setAdminActionReason("");
                                     }}
                                   >
-                                    {isSaving && actionFetcher.formData?.get("adminAction") === value
-                                      ? "Đang lưu..."
+                                    {isCurrentActionSaving
+                                      ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
                                       : value === "PROCESSED"
-                                        ? <><Check aria-hidden="true" className="h-4 w-4" />{label}</>
-                                        : <><SkipForward aria-hidden="true" className="h-4 w-4" />{label}</>}
+                                        ? <Check aria-hidden="true" className="h-4 w-4" />
+                                        : <SkipForward aria-hidden="true" className="h-4 w-4" />}
                                   </Button>
                                 );
                               })}
                             </div>
                           </td>
                         ) : (
-                          <td className="max-w-sm whitespace-pre-wrap break-words px-2 py-3 text-sm text-muted-foreground">
+                          <td className="max-w-sm whitespace-pre-wrap break-words px-2 py-2 text-xs leading-4 text-muted-foreground">
                             {review.adminActionReason || "—"}
                           </td>
                         )}
