@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Theo dõi live và tính lương</title>
+<meta name="claude:search" content="Bảng theo dõi ca livestream cho 2 nick tiếng Trung và 5 nhân viên. Phân ca theo ngày, chấm công, tính lương tháng kèm thưởng phạt. Còn gọi là bảng chấm công, lịch live.">
+<style>
+:root{--bg:#f6f7fb;--s:#fff;--t:#1c2233;--m:#667;--l:#d9dce6;--a:#b4232f;--ok:#e3f3e8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151e;--s:#1b202c;--t:#eef0f6;--m:#a3a9ba;--l:#333a4a;--a:#f0717a;--ok:#1e3a2a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12151e;--s:#1b202c;--t:#eef0f6;--m:#a3a9ba;--l:#333a4a;--a:#f0717a;--ok:#1e3a2a;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.5 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:16px}h1{font-size:22px;margin:0 0 12px}h2{font-size:17px;margin:20px 0 8px}
+button,input,select{font:inherit;color:var(--t);background:var(--s);border:1px solid var(--l);border-radius:6px;padding:7px 9px;max-width:100%}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}nav button[aria-pressed=true]{background:var(--a);border-color:var(--a);color:var(--bg)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:center;background:var(--s);padding:8px;border-bottom:1px solid var(--l)}
+.row.done{background:var(--ok)}.warn{color:var(--a)}.muted{color:var(--m)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;background:var(--s)}td,th{border:1px solid var(--l);padding:6px 8px;text-align:right;white-space:nowrap}td:first-child,th:first-child{text-align:left}td input{width:110px}
+</style></head><body><main>
+<h1>Theo dõi live và tính lương</h1>
+<nav id="nav"></nav>
+<p id="st" class="muted" role="status">Đang tải dữ liệu…</p>
+<div id="view"></div>
+</main>
+<script>
+const SL=['11h','18h','20h','22h'],AC=['Tiếng Trung Dương Hữu','Tiếng Trung Cô Hữu'],$=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),vnd=n=>n.toLocaleString('vi-VN')+' đ';
+const now=new Date(),p2=n=>String(n).padStart(2,'0');
+let date=`${now.getFullYear()}-${p2(now.getMonth()+1)}-${p2(now.getDate())}`,tab=0,col=null,ready=false,loaded='';
+let cfg={names:['Hữu','Phương','Chi','Tuyết','Bảo'],rate:[0,0,0,0]},mon={c:{},adj:{}};
+const month=()=>date.slice(0,7),queue={};
+function msg(t,bad){$('st').textContent=t;$('st').className=bad?'warn':'muted'}
+function save(id,data){
+ if(!col){msg('Chưa lưu được: hãy đăng nhập Claude rồi mở lại link.',true);return}
+ const copy=JSON.parse(JSON.stringify(data));msg('Đang lưu…');
+ queue[id]=(queue[id]||Promise.resolve()).then(()=>col.doc(id).set(copy)).then(()=>msg('Đã lưu'),()=>msg('Lưu chưa được. Kiểm tra mạng, rồi chọn lại ô vừa sửa.',true));
+}
+async function load(){
+ const m=month();ready=false;render();msg('Đang tải dữ liệu…');
+ try{
+  let a={c:{},adj:{}};
+  if(col){await queue['m-'+m];const[c,s]=await Promise.all([col.doc('cfg').get(),col.doc('m-'+m).get()]);
+   if(m!==month())return;
+   if(c.exists)cfg=JSON.parse(JSON.stringify(c.data()));
+   if(s.exists)a={c:{},adj:{},...JSON.parse(JSON.stringify(s.data()))};}
+  mon=a;loaded=m;ready=true;render();
+  msg(col?'Dữ liệu tự lưu, chỉ mình bạn xem được.':'Bản xem thử: dữ liệu sẽ không được lưu.',!col);
+ }catch(e){msg('Không tải được dữ liệu. Hãy tải lại trang.',true)}
+}
+function totals(){
+ const r=cfg.names.map(()=>[0,0,0,0]);
+ for(const[k,v]of Object.entries(mon.c)){const[,s]=k.split('_');if(v.d&&v.n!==''&&r[v.n])r[v.n][s]++}
+ return r;
+}
+function render(){
+ $('nav').innerHTML=['Lịch live','Bảng lương','Cài đặt'].map((n,i)=>`<button data-tab="${i}" aria-pressed="${i===tab}">${n}</button>`).join('');
+ if(!ready){$('view').innerHTML='';return}
+ let h='';
+ if(tab===0){
+  h=`<label>Ngày <input type="date" id="date" value="${date}"></label>`;
+  const d=+date.slice(8);
+  SL.forEach((s,i)=>{
+   const x=[0,1].map(a=>mon.c[`${d}_${i}_${a}`]||{n:'',d:false});
+   h+=`<h2>Ca ${s}</h2>`;
+   if(x[0].n!==''&&x[0].n===x[1].n)h+='<div class="warn">Một người đang được xếp cả 2 nick.</div>';
+   x.forEach((v,a)=>{const k=`${d}_${i}_${a}`;
+    h+=`<div class="row${v.d?' done':''}"><span>${AC[a]}</span><select data-n="${k}" aria-label="Nhân viên ${AC[a]} ca ${s}"><option value="">Chọn người</option>${cfg.names.map((n,j)=>`<option value="${j}"${v.n===j?' selected':''}>${esc(n)}</option>`).join('')}</select><label><input type="checkbox" data-d="${k}"${v.d?' checked':''}${v.n===''?' disabled':''}> Đã live</label></div>`});
+  });
+ }else if(tab===1){
+  let sum=0;
+  const rows=totals().map((c,i)=>{const a=mon.adj[i]||{b:0,p:0},w=c.reduce((t,n,j)=>t+n*cfg.rate[j],0),net=w+a.b-a.p;sum+=net;
+   return`<tr><td>${esc(cfg.names[i])}</td>${c.map(n=>`<td>${n}</td>`).join('')}<td>${vnd(w)}</td>${['b','p'].map(f=>`<td><input type="number" min="0" data-adj="${i}" data-f="${f}" value="${a[f]}"></td>`).join('')}<td><b>${vnd(net)}</b></td></tr>`}).join('');
+  h=`<label>Tháng <input type="month" id="month" value="${month()}"></label><h2>Tổng chi: ${vnd(sum)}</h2><div class="scroll"><table><tr><th>Nhân viên</th>${SL.map(s=>`<th>Ca ${s}</th>`).join('')}<th>Lương ca</th><th>Thưởng</th><th>Phạt</th><th>Thực lĩnh</th></tr>${rows}</table></div>`;
+ }else{
+  h='<h2>Tên nhân viên</h2>'+cfg.names.map((n,i)=>`<p><input data-name="${i}" value="${esc(n)}" aria-label="Tên nhân viên ${i+1}"></p>`).join('')+'<h2>Lương mỗi người mỗi ca (đ)</h2>'+SL.map((s,i)=>`<p><label>Ca ${s} <input type="number" min="0" data-rate="${i}" value="${cfg.rate[i]}"></label></p>`).join('')+'<p class="muted">Đổi mức lương sẽ tính lại cả các tháng cũ.</p>';
+ }
+ $('view').innerHTML=h;
+}
+$('nav').onclick=e=>{const t=e.target.dataset.tab;if(t!==undefined){tab=+t;render()}};
+$('view').onchange=e=>{
+ const el=e.target,d=el.dataset,num=Math.max(0,+el.value||0);
+ if(el.id==='date'||el.id==='month'){if(!el.value)return;date=el.id==='date'?el.value:el.value+'-01';month()===loaded?render():load();return}
+ if(d.name!==undefined){cfg.names[d.name]=el.value.trim()||cfg.names[d.name];save('cfg',cfg)}
+ else if(d.rate!==undefined){cfg.rate[d.rate]=num;save('cfg',cfg)}
+ else{
+  if(d.n!==undefined)mon.c[d.n]={n:el.value===''?'':+el.value,d:false};
+  else if(d.d!==undefined)mon.c[d.d].d=el.checked;
+  else{(mon.adj[d.adj]||={b:0,p:0})[d.f]=num}
+  save('m-'+month(),mon);
+ }
+ render();
+};
+(async()=>{
+ try{const db=await window.claude?.use('db'),user=await window.claude?.use('user');const id=await user?.id();if(db&&id)col=db.collection('data/users/'+id)}catch(e){}
+ load();
+})();
+</script></body></html>
