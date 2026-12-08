@@ -2095,10 +2095,12 @@ export default function TeacherIndex() {
     })
     .sort((a, b) => a.nextClassTime.getTime() - b.nextClassTime.getTime())
     .slice(0, 3);
+  const pendingReviewClassIds = new Set(pendingReviews.map((attempt) => attempt.classId));
   const classesNeedingGrading = classSummaries.filter((cls) =>
     cls.pendingGrammarAttempts.length > 0
     || cls.pendingTranslationSubmissions.length > 0
-    || cls.pendingWorkbookAttempts.length > 0,
+    || cls.pendingWorkbookAttempts.length > 0
+    || pendingReviewClassIds.has(cls.id),
   );
   const pendingGradingCount = classSummaries.reduce((total, cls) =>
     total
@@ -2719,7 +2721,7 @@ export default function TeacherIndex() {
                                 Đã chấm hết bài
                               </span>
                             ) : (
-                              <span className="text-xs text-muted-foreground">Không có bài cần chấm</span>
+                              <span className="text-xs text-muted-foreground">Không có bài tập cần chấm</span>
                             )}
                           </div>
                           {classPendingReviews.length > 0 && (
