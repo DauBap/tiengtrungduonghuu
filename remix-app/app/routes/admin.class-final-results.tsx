@@ -416,15 +416,15 @@ export default function AdminClassFinalResults() {
             >
               <table className="w-full min-w-[1280px] table-fixed border-collapse text-left xl:min-w-0">
                 <colgroup>
-                  <col className="w-[16%]" />
-                  <col className="w-[18%]" />
-                  <col className="w-[13%]" />
-                  <col className="w-[8%]" />
+                  <col className="w-[15%]" />
+                  <col className="w-[14%]" />
+                  <col className="w-[11%]" />
                   <col className="w-[6%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[12%]" />
+                  <col className="w-[5%]" />
+                  <col className="w-[7%]" />
                   <col className="w-[10%]" />
-                  <col className="w-[9%]" />
+                  <col className="w-[22%]" />
+                  <col className="w-[10%]" />
                 </colgroup>
                 <thead className="sticky top-0 z-10 bg-muted/90">
                   <tr className="border-b">
@@ -449,7 +449,7 @@ export default function AdminClassFinalResults() {
                     const finalReviewStatus = getStudentFinalReviewStatus(classroom, result.student.id, result.decision);
                     return (
                     <tr key={`${classroom.id}:${result.student.id}`} className="hover:bg-muted/20">
-                      <th scope="row" className="break-words border-r px-2 py-2 text-xs font-medium leading-4">
+                      <th scope="row" className="align-top break-words border-r px-2 py-2 text-xs font-medium leading-4">
                         <button
                           type="button"
                           aria-haspopup="dialog"
@@ -465,31 +465,31 @@ export default function AdminClassFinalResults() {
                           {result.student.phone || result.student.email || "Chưa có thông tin liên hệ"}
                         </span>
                       </th>
-                      <td className="break-words border-r px-2 py-2 text-xs leading-4">{classroom.name}</td>
-                      <td className="break-words border-r px-2 py-2 text-xs leading-4">{classroom.teacher?.name ?? "Chưa phân công"}</td>
-                      <td className="break-words border-r px-2 py-2 text-xs leading-4">HSK {classroom.course.hskLevel}</td>
-                      <td className="whitespace-nowrap border-r px-2 py-2 text-xs leading-4 tabular-nums">{result.score}/10</td>
-                      <td className="whitespace-nowrap border-r px-2 py-2 text-xs leading-4 tabular-nums">
+                      <td className="align-top break-words border-r px-2 py-2 text-xs leading-4">{classroom.name}</td>
+                      <td className="align-top break-words border-r px-2 py-2 text-xs leading-4">{classroom.teacher?.name ?? "Chưa phân công"}</td>
+                      <td className="align-top break-words border-r px-2 py-2 text-xs leading-4">HSK {classroom.course.hskLevel}</td>
+                      <td className="align-top whitespace-nowrap border-r px-2 py-2 text-xs leading-4 tabular-nums">{result.score}/10</td>
+                      <td className="align-top whitespace-nowrap border-r px-2 py-2 text-xs leading-4 tabular-nums">
                         {result.totalSessions > 0 ? Math.round((result.attendedSessions / result.totalSessions) * 100) : 0}%
                         <span className="block text-[10px] leading-4 text-muted-foreground">
                           ({result.attendedSessions}/{result.totalSessions})
                         </span>
                       </td>
-                      <td className="border-r px-2 py-2 text-xs leading-4">
+                      <td className="align-top border-r px-2 py-2 text-xs leading-4">
                         <span className={`inline-flex max-w-full flex-wrap break-words rounded-full px-2 py-1 text-[11px] font-medium ${getStudentFinalReviewTone(finalReviewStatus)}`}>
                           {getStudentFinalReviewLabel(finalReviewStatus)}
                         </span>
                       </td>
-                      <td className="border-r px-2 py-2 text-xs leading-4 text-muted-foreground">
-                        <p className="whitespace-pre-wrap break-words">{result.comment}</p>
+                      <td className="align-top border-r px-3 py-3 text-[13px] leading-5 text-foreground">
+                        <p className="whitespace-pre-line break-words">{result.comment}</p>
                       </td>
                       {statusTab !== "pending" && (
-                        <td className="max-w-xs whitespace-pre-wrap break-words border-r px-2 py-2 text-xs leading-4 text-muted-foreground">
+                        <td className="align-top max-w-xs whitespace-pre-wrap break-words border-r px-2 py-2 text-xs leading-4 text-muted-foreground">
                           {result.adminActionReason || "—"}
                         </td>
                       )}
                       {statusTab === "pending" && (
-                      <td className="px-2 py-2">
+                      <td className="align-top px-2 py-2">
                         <div className="flex items-center gap-1">
                           {([
                             { value: "PROCESSED", label: "Đã xử lý" },
@@ -520,16 +520,11 @@ export default function AdminClassFinalResults() {
                                   setAdminActionReason("");
                                 }}
                               >
-                                {isCurrentActionSaving ? (
-                                  <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
-                                ) : (
-                                  <>
-                                    {value === "PROCESSED"
-                                      ? <Check aria-hidden="true" className="h-4 w-4" />
-                                      : <SkipForward aria-hidden="true" className="h-4 w-4" />}
-                                    {label}
-                                  </>
-                                )}
+                                {isCurrentActionSaving
+                                  ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+                                  : value === "PROCESSED"
+                                    ? <Check aria-hidden="true" className="h-4 w-4" />
+                                    : <SkipForward aria-hidden="true" className="h-4 w-4" />}
                               </Button>
                             );
                           })}
