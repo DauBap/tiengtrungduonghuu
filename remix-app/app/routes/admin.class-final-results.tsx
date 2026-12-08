@@ -363,22 +363,8 @@ export default function AdminClassFinalResults() {
           {hasActiveFilters ? `${filteredResults.length} / ${classes.reduce((total, classroom) => total + classroom.finalResults.length, 0)} học viên` : `${filteredResults.length} học viên`}
         </p>
         <div className="flex flex-wrap gap-2 border-b" aria-label="Trạng thái xử lý đánh giá">
-          <button
-            type="button"
-            aria-pressed={statusTab === "pending"}
-            onClick={() => {
-              setStatusTab("pending");
-              setPage(1);
-            }}
-            className={`border-b-2 px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-              statusTab === "pending"
-                ? "border-primary text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Đang chờ xử lý ({pendingResults.length})
-          </button>
           {([
+            { value: "pending", label: "Đang chờ xử lý", count: pendingResults.length },
             { value: "processed", label: "Đã xử lý", count: processedResults.length },
             { value: "skipped", label: "Bỏ qua", count: skippedResults.length },
           ] as const).map(({ value, label, count }) => (
@@ -426,24 +412,35 @@ export default function AdminClassFinalResults() {
             <div
               className="overflow-x-auto rounded-lg border bg-card"
               tabIndex={0}
-              aria-label="Bảng kết quả cuối kỳ, có thể cuộn ngang"
+              aria-label="Bảng kết quả cuối kỳ, có thể cuộn ngang trên màn hình nhỏ"
             >
-              <table className="w-full min-w-[1760px] border-collapse text-left">
+              <table className="w-full min-w-[1280px] table-fixed border-collapse text-left xl:min-w-0">
+                <colgroup>
+                  <col className="w-[15%]" />
+                  <col className="w-[13%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[7%]" />
+                  <col className="w-[6%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[14%]" />
+                  <col className="w-[14%]" />
+                  <col className="w-[10%]" />
+                </colgroup>
                 <thead className="sticky top-0 z-10 bg-muted/90">
                   <tr className="border-b">
-                    <th scope="col" className="whitespace-nowrap border-r px-3 py-2.5 text-xs font-semibold text-muted-foreground">Học viên</th>
-                    <th scope="col" className="whitespace-nowrap border-r px-3 py-2.5 text-xs font-semibold text-muted-foreground">Lớp</th>
-                    <th scope="col" className="whitespace-nowrap border-r px-3 py-2.5 text-xs font-semibold text-muted-foreground">Giáo viên</th>
-                    <th scope="col" className="whitespace-nowrap border-r px-3 py-2.5 text-xs font-semibold text-muted-foreground">Khóa học</th>
-                    <th scope="col" className="whitespace-nowrap border-r px-3 py-2.5 text-xs font-semibold text-muted-foreground">Điểm</th>
-                    <th scope="col" className="whitespace-nowrap border-r px-3 py-2.5 text-xs font-semibold text-muted-foreground">Chuyên cần</th>
-                    <th scope="col" className="whitespace-nowrap border-r px-3 py-2.5 text-xs font-semibold text-muted-foreground">Đánh giá của giáo viên</th>
-                    <th scope="col" className="w-[320px] min-w-[320px] border-r px-3 py-2.5 text-xs font-semibold text-muted-foreground">Nhận xét học sinh</th>
+                    <th scope="col" className="break-words border-r px-2 py-2.5 text-xs font-semibold text-muted-foreground">Học viên</th>
+                    <th scope="col" className="break-words border-r px-2 py-2.5 text-xs font-semibold text-muted-foreground">Lớp</th>
+                    <th scope="col" className="break-words border-r px-2 py-2.5 text-xs font-semibold text-muted-foreground">Giáo viên</th>
+                    <th scope="col" className="break-words border-r px-2 py-2.5 text-xs font-semibold text-muted-foreground">Khóa học</th>
+                    <th scope="col" className="break-words border-r px-2 py-2.5 text-xs font-semibold text-muted-foreground">Điểm</th>
+                    <th scope="col" className="break-words border-r px-2 py-2.5 text-xs font-semibold text-muted-foreground">Chuyên cần</th>
+                    <th scope="col" className="break-words border-r px-2 py-2.5 text-xs font-semibold text-muted-foreground">Đánh giá của giáo viên</th>
+                    <th scope="col" className="break-words border-r px-2 py-2.5 text-xs font-semibold text-muted-foreground">Nhận xét học sinh</th>
                     {statusTab !== "pending" && (
-                      <th scope="col" className="whitespace-nowrap border-r px-3 py-2.5 text-xs font-semibold text-muted-foreground">Ghi chú admin</th>
+                      <th scope="col" className="break-words border-r px-2 py-2.5 text-xs font-semibold text-muted-foreground">Ghi chú admin</th>
                     )}
                     {statusTab === "pending" && (
-                      <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-xs font-semibold text-muted-foreground">Hành động</th>
+                      <th scope="col" className="break-words px-2 py-2.5 text-xs font-semibold text-muted-foreground">Hành động</th>
                     )}
                   </tr>
                 </thead>
@@ -452,7 +449,7 @@ export default function AdminClassFinalResults() {
                     const finalReviewStatus = getStudentFinalReviewStatus(classroom, result.student.id, result.decision);
                     return (
                     <tr key={`${classroom.id}:${result.student.id}`} className="hover:bg-muted/20">
-                      <th scope="row" className="border-r px-3 py-3 text-sm font-medium">
+                      <th scope="row" className="break-words border-r px-2 py-3 text-sm font-medium">
                         <button
                           type="button"
                           aria-haspopup="dialog"
@@ -464,36 +461,36 @@ export default function AdminClassFinalResults() {
                         >
                           {result.student.name}
                         </button>
-                        <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                        <span className="mt-0.5 block break-words text-xs font-normal text-muted-foreground">
                           {result.student.phone || result.student.email || "Chưa có thông tin liên hệ"}
                         </span>
                       </th>
-                      <td className="whitespace-nowrap border-r px-3 py-3 text-sm">{classroom.name}</td>
-                      <td className="whitespace-nowrap border-r px-3 py-3 text-sm">{classroom.teacher?.name ?? "Chưa phân công"}</td>
-                      <td className="whitespace-nowrap border-r px-3 py-3 text-sm">HSK {classroom.course.hskLevel}</td>
-                      <td className="whitespace-nowrap border-r px-3 py-3 text-sm tabular-nums">{result.score}/10</td>
-                      <td className="whitespace-nowrap border-r px-3 py-3 text-sm tabular-nums">
+                      <td className="break-words border-r px-2 py-3 text-sm">{classroom.name}</td>
+                      <td className="break-words border-r px-2 py-3 text-sm">{classroom.teacher?.name ?? "Chưa phân công"}</td>
+                      <td className="break-words border-r px-2 py-3 text-sm">HSK {classroom.course.hskLevel}</td>
+                      <td className="whitespace-nowrap border-r px-2 py-3 text-sm tabular-nums">{result.score}/10</td>
+                      <td className="whitespace-nowrap border-r px-2 py-3 text-sm tabular-nums">
                         {result.totalSessions > 0 ? Math.round((result.attendedSessions / result.totalSessions) * 100) : 0}%
-                        <span className="ml-1 text-xs text-muted-foreground">
+                        <span className="block text-xs text-muted-foreground">
                           ({result.attendedSessions}/{result.totalSessions})
                         </span>
                       </td>
-                      <td className="border-r px-3 py-3 text-sm">
-                        <span className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${getStudentFinalReviewTone(finalReviewStatus)}`}>
+                      <td className="border-r px-2 py-3 text-sm">
+                        <span className={`inline-flex max-w-full flex-wrap break-words rounded-full px-2 py-1 text-xs font-medium ${getStudentFinalReviewTone(finalReviewStatus)}`}>
                           {getStudentFinalReviewLabel(finalReviewStatus)}
                         </span>
                       </td>
-                      <td className="w-[320px] min-w-[320px] border-r px-3 py-3 text-sm text-muted-foreground">
-                        <p className="whitespace-pre-wrap">{result.comment}</p>
+                      <td className="border-r px-2 py-3 text-sm text-muted-foreground">
+                        <p className="whitespace-pre-wrap break-words">{result.comment}</p>
                       </td>
                       {statusTab !== "pending" && (
-                        <td className="max-w-xs whitespace-pre-wrap border-r px-3 py-3 text-sm text-muted-foreground">
+                        <td className="max-w-xs whitespace-pre-wrap break-words border-r px-2 py-3 text-sm text-muted-foreground">
                           {result.adminActionReason || "—"}
                         </td>
                       )}
                       {statusTab === "pending" && (
-                      <td className="px-3 py-3">
-                        <div className="flex items-center gap-2">
+                      <td className="px-2 py-3">
+                        <div className="flex flex-wrap items-center gap-2">
                           {([
                             { value: "PROCESSED", label: "Đã xử lý" },
                             { value: "SKIPPED", label: "Bỏ qua" },
@@ -508,8 +505,8 @@ export default function AdminClassFinalResults() {
                                 aria-haspopup="dialog"
                                 disabled={isSaving}
                                 className={value === "PROCESSED"
-                                  ? "h-9 gap-1.5 rounded-lg border border-emerald-700 bg-emerald-700 px-3 text-white shadow-sm hover:border-emerald-800 hover:bg-emerald-800 dark:border-emerald-600 dark:bg-emerald-700 dark:text-white dark:hover:bg-emerald-600"
-                                  : "h-9 gap-1.5 rounded-lg border-amber-300 bg-amber-50 px-3 text-amber-950 shadow-sm hover:border-amber-400 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100 dark:hover:bg-amber-950/70"}
+                                  ? "h-9 max-w-full gap-1.5 whitespace-normal rounded-lg border border-emerald-700 bg-emerald-700 px-2 leading-tight text-white shadow-sm hover:border-emerald-800 hover:bg-emerald-800 dark:border-emerald-600 dark:bg-emerald-700 dark:text-white dark:hover:bg-emerald-600"
+                                  : "h-9 max-w-full gap-1.5 whitespace-normal rounded-lg border-amber-300 bg-amber-50 px-2 leading-tight text-amber-950 shadow-sm hover:border-amber-400 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100 dark:hover:bg-amber-950/70"}
                                 onClick={() => {
                                   setPendingAdminAction({
                                     classId: classroom.id,

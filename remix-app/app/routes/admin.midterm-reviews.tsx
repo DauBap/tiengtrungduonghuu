@@ -210,7 +210,7 @@ export default function AdminMidtermReviews() {
 
   return (
     <AppShell user={user}>
-      <div className="mx-auto max-w-7xl space-y-4">
+      <div className="mx-auto max-w-[1800px] space-y-4">
         <header>
           <h1 className="text-2xl font-bold tracking-tight">Đánh giá giữa kỳ</h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -346,20 +346,33 @@ export default function AdminMidtermReviews() {
           </p>
         ) : (
           <>
-            <div className="overflow-auto rounded-lg border bg-card">
-              <table className="w-full min-w-[1280px] border-collapse text-left">
+            <div
+              className="overflow-x-auto rounded-lg border bg-card"
+              tabIndex={0}
+              aria-label="Bảng đánh giá giữa kỳ, có thể cuộn ngang trên màn hình nhỏ"
+            >
+              <table className="w-full min-w-[1280px] table-fixed border-collapse text-left xl:min-w-0">
+                <colgroup>
+                  <col className="w-[18%]" />
+                  <col className="w-[16%]" />
+                  <col className="w-[14%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[13%]" />
+                  <col className="w-[17%]" />
+                  <col className="w-[13%]" />
+                </colgroup>
                 <thead className="sticky top-0 z-10 bg-muted/90">
                   <tr className="border-b">
-                    <th scope="col" className="whitespace-nowrap border-r px-3 py-2.5 text-xs font-semibold text-muted-foreground">Học viên</th>
-                    <th scope="col" className="whitespace-nowrap border-r px-3 py-2.5 text-xs font-semibold text-muted-foreground">Lớp</th>
-                    <th scope="col" className="whitespace-nowrap border-r px-3 py-2.5 text-xs font-semibold text-muted-foreground">Giáo viên</th>
-                    <th scope="col" className="whitespace-nowrap border-r px-3 py-2.5 text-xs font-semibold text-muted-foreground">Khóa học</th>
-                    <th scope="col" className="whitespace-nowrap border-r px-3 py-2.5 text-xs font-semibold text-muted-foreground">Mốc</th>
-                    <th scope="col" className="whitespace-nowrap border-r px-3 py-2.5 text-xs font-semibold text-muted-foreground">Đánh giá của giáo viên</th>
+                    <th scope="col" className="break-words border-r px-2 py-2.5 text-xs font-semibold text-muted-foreground">Học viên</th>
+                    <th scope="col" className="break-words border-r px-2 py-2.5 text-xs font-semibold text-muted-foreground">Lớp</th>
+                    <th scope="col" className="break-words border-r px-2 py-2.5 text-xs font-semibold text-muted-foreground">Giáo viên</th>
+                    <th scope="col" className="break-words border-r px-2 py-2.5 text-xs font-semibold text-muted-foreground">Khóa học</th>
+                    <th scope="col" className="break-words border-r px-2 py-2.5 text-xs font-semibold text-muted-foreground">Mốc</th>
+                    <th scope="col" className="break-words border-r px-2 py-2.5 text-xs font-semibold text-muted-foreground">Đánh giá của giáo viên</th>
                     {statusTab === "pending" ? (
-                      <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-xs font-semibold text-muted-foreground">Hành động</th>
+                      <th scope="col" className="break-words px-2 py-2.5 text-xs font-semibold text-muted-foreground">Hành động</th>
                     ) : (
-                      <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-xs font-semibold text-muted-foreground">Ghi chú admin</th>
+                      <th scope="col" className="break-words px-2 py-2.5 text-xs font-semibold text-muted-foreground">Ghi chú admin</th>
                     )}
                   </tr>
                 </thead>
@@ -368,29 +381,29 @@ export default function AdminMidtermReviews() {
                     const teacher = review.teacher ?? review.classroom.teacher;
                     return (
                       <tr key={review.id} className="hover:bg-muted/20">
-                        <th scope="row" className="border-r px-3 py-3 text-sm font-medium">
+                        <th scope="row" className="break-words border-r px-2 py-3 text-sm font-medium">
                           <span>{review.student.name}</span>
-                          <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                          <span className="mt-0.5 block break-words text-xs font-normal text-muted-foreground">
                             {review.student.phone || review.student.email || "Chưa có thông tin liên hệ"}
                           </span>
                         </th>
-                        <td className="whitespace-nowrap border-r px-3 py-3 text-sm">{review.classroom.name}</td>
-                        <td className="whitespace-nowrap border-r px-3 py-3 text-sm">{teacher?.name ?? "Không còn tài khoản"}</td>
-                        <td className="whitespace-nowrap border-r px-3 py-3 text-sm">HSK {review.classroom.course.hskLevel}</td>
-                        <td className="whitespace-nowrap border-r px-3 py-3 text-sm">
+                        <td className="break-words border-r px-2 py-3 text-sm">{review.classroom.name}</td>
+                        <td className="break-words border-r px-2 py-3 text-sm">{teacher?.name ?? "Không còn tài khoản"}</td>
+                        <td className="break-words border-r px-2 py-3 text-sm">HSK {review.classroom.course.hskLevel}</td>
+                        <td className="break-words border-r px-2 py-3 text-sm">
                           Buổi {review.sessionNumber}
                           <span className="mt-0.5 block text-xs text-muted-foreground">
                             Cập nhật {formatReviewDate(review.updatedAt)}
                           </span>
                         </td>
-                        <td className="border-r px-3 py-3">
-                          <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${getReviewStatusTone(review.status)}`}>
+                        <td className="border-r px-2 py-3">
+                          <span className={`inline-flex max-w-full flex-wrap break-words rounded-full px-2.5 py-1 text-xs font-medium ${getReviewStatusTone(review.status)}`}>
                             {getReviewStatusLabel(review.status)}
                           </span>
                         </td>
                         {statusTab === "pending" ? (
-                          <td className="px-3 py-3">
-                            <div className="flex items-center gap-2">
+                          <td className="px-2 py-3">
+                            <div className="flex flex-wrap items-center gap-2">
                               {([
                                 { value: "PROCESSED", label: "Đã xử lý" },
                                 { value: "SKIPPED", label: "Bỏ qua" },
@@ -422,7 +435,7 @@ export default function AdminMidtermReviews() {
                             </div>
                           </td>
                         ) : (
-                          <td className="max-w-sm whitespace-pre-wrap px-3 py-3 text-sm text-muted-foreground">
+                          <td className="max-w-sm whitespace-pre-wrap break-words px-2 py-3 text-sm text-muted-foreground">
                             {review.adminActionReason || "—"}
                           </td>
                         )}
