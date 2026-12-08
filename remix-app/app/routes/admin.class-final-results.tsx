@@ -235,8 +235,6 @@ export default function AdminClassFinalResults() {
 
   useEffect(() => {
     if (actionFetcher.data && "success" in actionFetcher.data && actionFetcher.data.success) {
-      setStatusTab(actionFetcher.data.adminAction === "PROCESSED" ? "processed" : "skipped");
-      setPage(1);
       setPendingAdminAction(null);
       setAdminActionReason("");
     }

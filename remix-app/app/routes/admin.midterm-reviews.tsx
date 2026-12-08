@@ -182,8 +182,6 @@ export default function AdminMidtermReviews() {
   useEffect(() => {
     const result = actionFetcher.data;
     if (!result || !("success" in result) || !result.success) return;
-    setStatusTab(result.adminAction === "PROCESSED" ? "processed" : "skipped");
-    setPage(1);
     setPendingAdminAction(null);
     setAdminActionReason("");
   }, [actionFetcher.data]);
