@@ -51,6 +51,7 @@ import {
   type TeacherGrammarGrade,
 } from "~/lib/grammar";
 import { suggestTranslationAnswerCorrect } from "~/lib/translation-answer";
+import { isReviewAnswerCorrect } from "~/lib/review-answer";
 import { aggregatePhoneticsSections, getBestPhoneticsSectionAttempts, type PhoneticsReviewResult } from "~/lib/phonetics";
 import { Button } from "~/components/ui/button";
 import { Textarea } from "~/components/ui/textarea";
@@ -1311,7 +1312,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
               courseId: true,
               questions: {
                 orderBy: [{ order: "asc" }, { id: "asc" }],
-                select: { id: true, prompt: true, answer: true },
+                select: { id: true, prompt: true, answer: true, acceptedAnswers: true },
               },
             },
           },
@@ -1347,6 +1348,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
               prompt: question.prompt,
               answer,
               correctAnswer: question.answer,
+              suggestedCorrect: isReviewAnswerCorrect(answer, [question.answer, ...question.acceptedAnswers]),
               correct: isRecord(savedGrade) && typeof savedGrade.correct === "boolean" ? savedGrade.correct : null,
               feedback: isRecord(savedGrade) && typeof savedGrade.feedback === "string" ? savedGrade.feedback : "",
             };
@@ -4810,7 +4812,7 @@ export default function TeacherIndex() {
                   pendingClassReviews.map((attempt) => {
                     const attemptGrades = attempt.questions.map((question) => ({
                       question,
-                      correct: reviewGradeOverrides[`${attempt.id}:${question.id}`] ?? question.correct,
+                      correct: reviewGradeOverrides[`${attempt.id}:${question.id}`] ?? question.correct ?? question.suggestedCorrect,
                     }));
                     const gradedCount = attemptGrades.filter(({ correct }) => correct !== null).length;
                     const correctCount = attemptGrades.filter(({ correct }) => correct === true).length;
@@ -4862,6 +4864,7 @@ export default function TeacherIndex() {
                                       <Button
                                         type="button"
                                         size="sm"
+                                        aria-pressed={correct === true}
                                         variant={correct === true ? "default" : "outline"}
                                         className={correct === true ? undefined : "hover:bg-primary hover:text-primary-foreground"}
                                         onClick={() => {
@@ -4877,6 +4880,7 @@ export default function TeacherIndex() {
                                       <Button
                                         type="button"
                                         size="sm"
+                                        aria-pressed={correct === false}
                                         variant={correct === false ? "destructive" : "outline"}
                                         className={correct === false ? undefined : "hover:bg-destructive hover:text-destructive-foreground"}
                                         onClick={() => {
@@ -4895,6 +4899,12 @@ export default function TeacherIndex() {
                                         </span>
                                       )}
                                     </div>
+                                    {question.correct === null && (
+                                      <p className="text-xs text-muted-foreground">
+                                        Gợi ý theo đáp án chuẩn và đáp án thay thế:{" "}
+                                        <strong className="text-foreground">{question.suggestedCorrect ? "Đúng" : "Sai"}</strong>
+                                      </p>
+                                    )}
                                     <label
                                       htmlFor={`pending-review-feedback-${attempt.id}-${question.id}`}
                                       className="text-xs font-medium"
