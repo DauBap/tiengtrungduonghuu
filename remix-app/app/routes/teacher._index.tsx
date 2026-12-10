@@ -54,7 +54,6 @@ import { suggestTranslationAnswerCorrect } from "~/lib/translation-answer";
 import { isReviewAnswerCorrect } from "~/lib/review-answer";
 import {
   comparePronunciationPinyin,
-  comparePronunciationText,
   getPronunciationReferencePinyin,
   toPinyinText,
 } from "~/lib/pronunciation";
@@ -4114,9 +4113,6 @@ export default function TeacherIndex() {
                           </div>
                           <div className="divide-y border-t">
                             {script.attempts.map((attempt, index) => {
-                              const textComparison = attempt.transcript
-                                ? comparePronunciationText(attempt.scriptText, attempt.transcript)
-                                : [];
                               const pinyinComparison = attempt.transcript
                                 ? comparePronunciationPinyin(
                                     attempt.scriptText,
@@ -4162,26 +4158,10 @@ export default function TeacherIndex() {
                                 </div>
                                 <div className="grid overflow-hidden rounded-lg border md:grid-cols-2">
                                   <div className="border-b p-3 md:border-b-0 md:border-r">
-                                    <p className="text-xs font-medium text-muted-foreground">Văn bản chuẩn</p>
-                                    <p className="mt-2 whitespace-pre-wrap break-words text-base leading-7">
+                                    <p className="text-xs font-medium text-muted-foreground">Chuẩn</p>
+                                    <p className="mt-2 break-words text-base leading-7">
                                       {attempt.transcript
-                                        ? textComparison.map((item, comparisonIndex) => item.scriptCharacter && (
-                                            <span
-                                              key={`script-character-${comparisonIndex}`}
-                                              className={item.status === "incorrect" || item.status === "missing"
-                                                ? "rounded-sm bg-destructive/10 font-semibold text-destructive"
-                                                : undefined}
-                                            >
-                                              {item.scriptCharacter}
-                                            </span>
-                                          ))
-                                        : attempt.scriptText || "—"}
-                                    </p>
-                                    {attempt.transcript && (
-                                      <div className="mt-3 border-t pt-2">
-                                        <p className="text-xs font-medium text-muted-foreground">Pinyin chuẩn</p>
-                                        <p className="mt-1 break-words text-sm leading-6">
-                                          {pinyinComparison.map((item, comparisonIndex) => item.scriptPinyin && (
+                                        ? pinyinComparison.map((item, comparisonIndex) => item.scriptPinyin && (
                                             <span
                                               key={`script-pinyin-${comparisonIndex}`}
                                               className={item.status === "incorrect" || item.status === "missing"
@@ -4190,32 +4170,15 @@ export default function TeacherIndex() {
                                             >
                                               {toPinyinText(item.scriptPinyin)}{" "}
                                             </span>
-                                          ))}
-                                        </p>
-                                      </div>
-                                    )}
+                                          ))
+                                        : attempt.scriptPinyin || toPinyinText(attempt.scriptText) || "—"}
+                                    </p>
                                   </div>
                                   <div className="bg-muted/20 p-3">
-                                    <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">Học viên đã đọc</p>
-                                    <p className="mt-2 whitespace-pre-wrap break-words text-base leading-7">
+                                    <p className="text-xs font-medium text-muted-foreground">Học viên đọc</p>
+                                    <p className="mt-2 break-words text-base leading-7">
                                       {attempt.transcript
-                                        ? textComparison.map((item, comparisonIndex) => item.spokenCharacter && (
-                                            <span
-                                              key={`spoken-character-${comparisonIndex}`}
-                                              className={item.status === "incorrect" || item.status === "extra"
-                                                ? "rounded-sm bg-destructive/10 font-semibold text-destructive"
-                                                : undefined}
-                                            >
-                                              {item.spokenCharacter}
-                                            </span>
-                                          ))
-                                        : "Chưa có nội dung nhận diện."}
-                                    </p>
-                                    {attempt.transcript && (
-                                      <div className="mt-3 border-t pt-2">
-                                        <p className="text-xs font-medium text-muted-foreground">Pinyin nhận diện</p>
-                                        <p className="mt-1 break-words text-sm leading-6">
-                                          {pinyinComparison.map((item, comparisonIndex) => item.spokenPinyin && (
+                                        ? pinyinComparison.map((item, comparisonIndex) => item.spokenPinyin && (
                                             <span
                                               key={`spoken-pinyin-${comparisonIndex}`}
                                               className={item.status === "incorrect" || item.status === "extra"
@@ -4224,15 +4187,14 @@ export default function TeacherIndex() {
                                             >
                                               {toPinyinText(item.spokenPinyin)}{" "}
                                             </span>
-                                          ))}
-                                        </p>
-                                      </div>
-                                    )}
+                                          ))
+                                        : "Chưa có nội dung nhận diện."}
+                                    </p>
                                   </div>
                                 </div>
                                 {attempt.transcript && (
                                   <p className="mt-2 text-xs text-muted-foreground">
-                                    Chữ đỏ là nội dung nhận diện khác; Pinyin đỏ là âm tiết khác, thiếu hoặc thừa. So khớp Pinyin chưa đánh giá thanh điệu, hãy nghe lại bản ghi để xác nhận.
+                                    Âm tiết đỏ là phần khác, thiếu hoặc đọc thừa. So khớp chưa đánh giá thanh điệu; hãy nghe lại bản ghi để xác nhận.
                                   </p>
                                 )}
                               </article>
