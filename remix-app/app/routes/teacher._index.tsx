@@ -52,6 +52,12 @@ import {
 } from "~/lib/grammar";
 import { suggestTranslationAnswerCorrect } from "~/lib/translation-answer";
 import { isReviewAnswerCorrect } from "~/lib/review-answer";
+import {
+  comparePronunciationPinyin,
+  comparePronunciationText,
+  getPronunciationReferencePinyin,
+  toPinyinText,
+} from "~/lib/pronunciation";
 import { aggregatePhoneticsSections, getBestPhoneticsSectionAttempts, type PhoneticsReviewResult } from "~/lib/phonetics";
 import { Button } from "~/components/ui/button";
 import { Textarea } from "~/components/ui/textarea";
@@ -170,6 +176,7 @@ interface LessonReviewDialogState {
       id: string;
       scriptText: string;
       transcript: string;
+      scriptPinyin: string;
       evaluation: string | null;
       score: number | null;
       completedAt: string;
@@ -527,7 +534,14 @@ export async function loader({ request }: LoaderFunctionArgs) {
           }) : Promise.resolve([]),
           lessonIds.length > 0 ? prisma.lessonAudioScript.findMany({
             where: { lessonId: { in: lessonIds } },
-            select: { id: true, lessonId: true },
+            select: {
+              id: true,
+              lessonId: true,
+              speakers: {
+                orderBy: { order: "asc" },
+                select: { chinese: true, pinyin: true },
+              },
+            },
           }) : Promise.resolve([]),
           lessonIds.length > 0 ? prisma.pronunciationAssessment.findMany({
             where: {
@@ -711,6 +725,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     }
     const audioScriptIdsByLesson = new Map<string, string[]>();
     const audioScriptLessonById = new Map<string, string>();
+    const audioScriptById = new Map(lessonAudioScripts.map((script) => [script.id, script]));
     for (const script of lessonAudioScripts) {
       const scriptIds = audioScriptIdsByLesson.get(script.lessonId) ?? [];
       scriptIds.push(script.id);
@@ -996,6 +1011,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
             .filter((attempt) => attempt.userId === enrollment.userId && attempt.lessonId === lesson.id)
             .map((attempt) => {
               const details = isRecord(attempt.details) ? attempt.details : {};
+              const audioScript = typeof details.lessonAudioScriptId === "string"
+                ? audioScriptById.get(details.lessonAudioScriptId)
+                : undefined;
               return {
                 id: attempt.id,
                 scriptId: typeof details.lessonAudioScriptId === "string"
@@ -1006,6 +1024,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
                 scriptTitle: typeof details.scriptTitle === "string" ? details.scriptTitle : "Bài khóa",
                 scriptText: typeof details.scriptText === "string" ? details.scriptText : "",
                 transcript: typeof details.transcript === "string" ? details.transcript : "",
+                scriptPinyin: audioScript ? getPronunciationReferencePinyin(audioScript.speakers) : "",
                 evaluation: typeof details.evaluation === "string" ? details.evaluation : null,
                 score: attempt.score,
                 completedAt: attempt.completedAt.toISOString(),
@@ -4094,7 +4113,19 @@ export default function TeacherIndex() {
                             <span className="text-xs text-muted-foreground tabular-nums">{script.attempts.length} lượt làm</span>
                           </div>
                           <div className="divide-y border-t">
-                            {script.attempts.map((attempt, index) => (
+                            {script.attempts.map((attempt, index) => {
+                              const textComparison = attempt.transcript
+                                ? comparePronunciationText(attempt.scriptText, attempt.transcript)
+                                : [];
+                              const pinyinComparison = attempt.transcript
+                                ? comparePronunciationPinyin(
+                                    attempt.scriptText,
+                                    attempt.transcript,
+                                    attempt.scriptPinyin || undefined,
+                                  )
+                                : [];
+
+                              return (
                               <article key={attempt.id} className="py-5 first:pt-3">
                                 <div className="mb-3 flex items-start justify-between gap-3">
                                   <div className="min-w-0">
@@ -4131,18 +4162,82 @@ export default function TeacherIndex() {
                                 </div>
                                 <div className="grid overflow-hidden rounded-lg border md:grid-cols-2">
                                   <div className="border-b p-3 md:border-b-0 md:border-r">
-                                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Script chuẩn</p>
-                                    <p className="mt-2 whitespace-pre-wrap text-base leading-7">{attempt.scriptText || "—"}</p>
-                                  </div>
-                                  <div className="bg-rose-50/60 p-3 dark:bg-rose-950/20">
-                                    <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">Học viên đã đọc</p>
-                                    <p className="mt-2 whitespace-pre-wrap text-base leading-7 text-rose-950 dark:text-rose-100">
-                                      {attempt.transcript || "—"}
+                                    <p className="text-xs font-medium text-muted-foreground">Văn bản chuẩn</p>
+                                    <p className="mt-2 whitespace-pre-wrap break-words text-base leading-7">
+                                      {attempt.transcript
+                                        ? textComparison.map((item, comparisonIndex) => item.scriptCharacter && (
+                                            <span
+                                              key={`script-character-${comparisonIndex}`}
+                                              className={item.status === "incorrect" || item.status === "missing"
+                                                ? "rounded-sm bg-destructive/10 font-semibold text-destructive"
+                                                : undefined}
+                                            >
+                                              {item.scriptCharacter}
+                                            </span>
+                                          ))
+                                        : attempt.scriptText || "—"}
                                     </p>
+                                    {attempt.transcript && (
+                                      <div className="mt-3 border-t pt-2">
+                                        <p className="text-xs font-medium text-muted-foreground">Pinyin chuẩn</p>
+                                        <p className="mt-1 break-words text-sm leading-6">
+                                          {pinyinComparison.map((item, comparisonIndex) => item.scriptPinyin && (
+                                            <span
+                                              key={`script-pinyin-${comparisonIndex}`}
+                                              className={item.status === "incorrect" || item.status === "missing"
+                                                ? "rounded-sm bg-destructive/10 px-0.5 font-semibold text-destructive"
+                                                : undefined}
+                                            >
+                                              {toPinyinText(item.scriptPinyin)}{" "}
+                                            </span>
+                                          ))}
+                                        </p>
+                                      </div>
+                                    )}
+                                  </div>
+                                  <div className="bg-muted/20 p-3">
+                                    <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">Học viên đã đọc</p>
+                                    <p className="mt-2 whitespace-pre-wrap break-words text-base leading-7">
+                                      {attempt.transcript
+                                        ? textComparison.map((item, comparisonIndex) => item.spokenCharacter && (
+                                            <span
+                                              key={`spoken-character-${comparisonIndex}`}
+                                              className={item.status === "incorrect" || item.status === "extra"
+                                                ? "rounded-sm bg-destructive/10 font-semibold text-destructive"
+                                                : undefined}
+                                            >
+                                              {item.spokenCharacter}
+                                            </span>
+                                          ))
+                                        : "Chưa có nội dung nhận diện."}
+                                    </p>
+                                    {attempt.transcript && (
+                                      <div className="mt-3 border-t pt-2">
+                                        <p className="text-xs font-medium text-muted-foreground">Pinyin nhận diện</p>
+                                        <p className="mt-1 break-words text-sm leading-6">
+                                          {pinyinComparison.map((item, comparisonIndex) => item.spokenPinyin && (
+                                            <span
+                                              key={`spoken-pinyin-${comparisonIndex}`}
+                                              className={item.status === "incorrect" || item.status === "extra"
+                                                ? "rounded-sm bg-destructive/10 px-0.5 font-semibold text-destructive"
+                                                : undefined}
+                                            >
+                                              {toPinyinText(item.spokenPinyin)}{" "}
+                                            </span>
+                                          ))}
+                                        </p>
+                                      </div>
+                                    )}
                                   </div>
                                 </div>
+                                {attempt.transcript && (
+                                  <p className="mt-2 text-xs text-muted-foreground">
+                                    Chữ đỏ là nội dung nhận diện khác; Pinyin đỏ là âm tiết khác, thiếu hoặc thừa. So khớp Pinyin chưa đánh giá thanh điệu, hãy nghe lại bản ghi để xác nhận.
+                                  </p>
+                                )}
                               </article>
-                            ))}
+                              );
+                            })}
                           </div>
                         </section>
                       ))}
