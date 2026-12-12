@@ -220,17 +220,45 @@ export function normalizeGeminiGrade(
   };
 }
 
-function getOutputText(response: unknown): string {
-  if (typeof response !== "object" || response === null) return "";
-  const record = response as Record<string, unknown>;
-  if (typeof record.output_text === "string") return record.output_text;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
 
-  if (Array.isArray(record.output)) {
-    return record.output
-      .filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null)
-      .filter((item) => item.type === "text" && typeof item.text === "string")
-      .map((item) => item.text as string)
-      .join("\n");
+function isTextPart(value: unknown): value is { type: "text"; text: string } {
+  return isRecord(value) && value.type === "text" && typeof value.text === "string";
+}
+
+function getTextParts(value: unknown): string {
+  if (!Array.isArray(value)) return "";
+  return value
+    .filter(isTextPart)
+    .map((item) => item.text)
+    .join("\n");
+}
+
+export function getOutputText(response: unknown): string {
+  if (!isRecord(response)) return "";
+  const interaction = isRecord(response.interaction) ? response.interaction : response;
+  const records = interaction === response ? [response] : [interaction, response];
+
+  for (const record of records) {
+    if (typeof record.output_text === "string" && record.output_text) {
+      return record.output_text;
+    }
+
+    const text = getTextParts(record.output) || getTextParts(record.outputs);
+    if (text) return text;
+
+    if (Array.isArray(record.steps)) {
+      const modelOutput = record.steps
+        .filter((step): step is Record<string, unknown> =>
+          isRecord(step) && step.type === "model_output",
+        )
+        .map((step) => getTextParts(step.content))
+        .filter(Boolean)
+        .join("\n");
+      if (modelOutput) return modelOutput;
+    }
   }
   return "";
 }

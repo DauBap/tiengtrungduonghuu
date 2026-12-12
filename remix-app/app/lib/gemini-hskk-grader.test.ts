@@ -1,10 +1,31 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GeminiGradingError, normalizeGeminiGrade } from "./gemini-hskk-grader.server";
+import {
+  GeminiGradingError,
+  getOutputText,
+  normalizeGeminiGrade,
+} from "./gemini-hskk-grader.server";
 
 function category(score: number) {
   return { score, feedback: "Đánh giá có căn cứ.", errors: [] };
 }
+
+test("extracts result text from the wrapped Interactions API response", () => {
+  const output = '{"status":"graded"}';
+  assert.equal(getOutputText({ interaction: { output_text: output } }), output);
+});
+
+test("extracts result text from model output steps", () => {
+  const output = '{"status":"graded"}';
+  assert.equal(
+    getOutputText({
+      interaction: {
+        steps: [{ type: "model_output", content: [{ type: "text", text: output }] }],
+      },
+    }),
+    output,
+  );
+});
 
 test("voice grades include all five rubric categories and total 100 points", () => {
   const grade = normalizeGeminiGrade({
