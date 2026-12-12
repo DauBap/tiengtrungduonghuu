@@ -111,6 +111,7 @@ export default [
   route("student", "routes/student._index.tsx"),
   route("student/assessment-drafts", "routes/student.assessment-drafts.tsx"),
   route("student/phi-dao", "routes/student.phi-dao.tsx"),
+  route("student/hoi-dap-ai", "routes/student.hoi-dap-ai.tsx"),
   route("student/bo-thu", "routes/student.radicals.tsx"),
   route("student/shen-bi", "routes/student.shen-bi.tsx"),
   route("student/schedule", "routes/student.schedule.tsx"),

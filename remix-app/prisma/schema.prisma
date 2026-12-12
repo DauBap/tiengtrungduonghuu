@@ -60,6 +60,8 @@ model User {
   reviewedContentCorrections         ContentCorrection[]           @relation("ContentCorrectionReviewer")
   teacherLeaveRequests               TeacherLeaveRequest[]         @relation("TeacherLeaveRequester")
   reviewedTeacherLeaveRequests       TeacherLeaveRequest[]         @relation("TeacherLeaveReviewer")
+  aiPracticeQuestions                AiPracticeQuestion[]
+  aiPracticeDailyUsages              AiPracticeDailyUsage[]
 
   @@index([role, lastSeenAt])
 }
@@ -68,6 +70,32 @@ enum Role {
   admin
   teacher
   student
+}
+
+model AiPracticeQuestion {
+  id        String   @id @default(cuid())
+  ownerId   String?
+  level     String   @default("Tự thêm")
+  topic     String   @default("Luyện tập")
+  hanzi     String
+  pinyin    String   @default("")
+  meaning   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  owner User? @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, createdAt])
+}
+
+model AiPracticeDailyUsage {
+  userId    String
+  usageDate DateTime @db.Date
+  count     Int      @default(0)
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, usageDate])
 }
 
 // ─── Courses ─────────────────────────────────────────────────────────────────
