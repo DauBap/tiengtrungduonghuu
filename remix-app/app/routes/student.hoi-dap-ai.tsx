@@ -764,7 +764,7 @@ export default function StudentAiQaRoute() {
               </CardHeader>
               <CardContent className="space-y-4 px-5 pb-5 sm:px-6 sm:pb-6">
                 <div role="group" aria-label="Chọn cấp độ HSK" className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-                  {HSK_LEVELS.map((level) => (
+                  {HSK_LEVELS.filter((level) => levelCounts[level] > 0).map((level) => (
                     <Button
                       key={level}
                       type="button"
@@ -772,7 +772,7 @@ export default function StudentAiQaRoute() {
                       aria-pressed={selectedHsk === level}
                       disabled={randomFetcher.state !== "idle" || recording || processingRecording || gradeFetcher.state !== "idle"}
                       onClick={() => selectHsk(level)}
-                      className="h-11 justify-between px-3"
+                      className="h-11 justify-between px-3 hover:bg-primary hover:text-primary-foreground"
                     >
                       <span>{level}</span>
                       <span className="text-xs tabular-nums opacity-75">{levelCounts[level]}</span>
@@ -784,7 +784,7 @@ export default function StudentAiQaRoute() {
                     aria-pressed={selectedHsk === "ALL"}
                     disabled={randomFetcher.state !== "idle" || recording || processingRecording || gradeFetcher.state !== "idle"}
                     onClick={() => selectHsk("ALL")}
-                    className="h-11 justify-center px-3 text-xs sm:text-sm"
+                    className="h-11 justify-center px-3 text-xs hover:bg-primary hover:text-primary-foreground sm:text-sm"
                   >
                     Tất cả HSK
                     <span className="ml-1.5 tabular-nums opacity-75">{levelCounts.ALL}</span>
