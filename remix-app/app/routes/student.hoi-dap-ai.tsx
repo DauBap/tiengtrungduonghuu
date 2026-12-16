@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useFetcher, useLoaderData } from "react-router";
-import { Bot, BookOpen, Loader2, LockKeyhole, Mic, Plus, RotateCcw, Shuffle, Sparkles, Square, Volume2, X } from "lucide-react";
+import { Bot, BookOpen, Loader2, Mic, Plus, RotateCcw, Shuffle, Sparkles, Square, Volume2, X } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "~/components/layout/app-shell";
 import { Button } from "~/components/ui/button";
@@ -11,7 +11,10 @@ import { Textarea } from "~/components/ui/textarea";
 import { requireRole } from "~/lib/session.server";
 import { prisma } from "~/lib/prisma.server";
 import { speakChinese } from "~/lib/speech";
-import { chooseRandomQuestion } from "~/lib/ai-practice-question-selection";
+import {
+  chooseRandomQuestion,
+  filterQuestionsForEnrolledLevels,
+} from "~/lib/ai-practice-question-selection";
 import { MAX_AUDIO_FILE_BYTES, MAX_GEMINI_REQUEST_BYTES } from "~/lib/hskk-grading";
 import type { HskkGradeResult } from "~/lib/hskk-grading";
 import { encodeMonoPcm16Wav } from "~/lib/audio-wav";
@@ -41,32 +44,28 @@ type PracticeQuestion = {
 
 const HSK_LEVELS = ["HSK 1", "HSK 2", "HSK 3", "HSK 4", "HSK 5"] as const;
 type HskLevel = (typeof HSK_LEVELS)[number];
-type HskSelection = HskLevel | "ALL";
-type HskQuestionCounts = Record<HskSelection, number>;
+
+async function getEnrolledHskLevels(userId: string): Promise<HskLevel[]> {
+  const enrollments = await prisma.enrollment.findMany({
+    where: { userId },
+    select: { course: { select: { hskLevel: true } } },
+    orderBy: { createdAt: "desc" },
+  });
+  const levels: HskLevel[] = enrollments.flatMap(({ course }) => {
+    const level = `HSK ${course.hskLevel}`;
+    return isHskLevel(level) ? [level] : [];
+  });
+  return [...new Set(levels)];
+}
 
 function isHskLevel(value: string): value is HskLevel {
   return HSK_LEVELS.some((level) => level === value);
 }
 
-function isHskSelection(value: string): value is HskSelection {
-  return value === "ALL" || isHskLevel(value);
-}
-
-function countQuestionsByLevel(questions: readonly PracticeQuestion[]): HskQuestionCounts {
-  return {
-    ALL: questions.length,
-    "HSK 1": questions.filter((question) => question.level === "HSK 1").length,
-    "HSK 2": questions.filter((question) => question.level === "HSK 2").length,
-    "HSK 3": questions.filter((question) => question.level === "HSK 3").length,
-    "HSK 4": questions.filter((question) => question.level === "HSK 4").length,
-    "HSK 5": questions.filter((question) => question.level === "HSK 5").length,
-  };
-}
-
 type ActionData =
-  | { intent: "list"; questions: PracticeQuestion[]; count: number; levelCounts: HskQuestionCounts }
-  | { intent: "random"; question: PracticeQuestion | null; count: number; level: HskSelection }
-  | { intent: "create"; success: true; questions: PracticeQuestion[]; count: number; levelCounts: HskQuestionCounts }
+  | { intent: "list"; questions: PracticeQuestion[]; count: number }
+  | { intent: "random"; question: PracticeQuestion | null; count: number }
+  | { intent: "create"; success: true; questions: PracticeQuestion[]; count: number; practiceCount: number }
   | { intent: "create"; success: false; error: string }
   | { intent: "grade"; success: true; result: HskkGradeResult; remainingUses?: number; usageDate?: string }
   | { intent: "grade"; success: false; error: string; remainingUses?: number; usageDate?: string }
@@ -170,18 +169,21 @@ export function meta() {
 export async function loader({ request }: LoaderFunctionArgs) {
   const user = await requireRole(request, ["student"]);
   const usageDate = getVietnamUsageDate();
-  const [questions, remainingUses] = await Promise.all([
+  const [allQuestions, remainingUses, enrolledLevels] = await Promise.all([
     prisma.aiPracticeQuestion.findMany({
       where: visibleQuestionWhere(user.id),
       select: QUESTION_SELECT,
     }),
     getDailyGradingRemaining(user.id, usageDate),
+    getEnrolledHskLevels(user.id),
   ]);
+  const questions = filterQuestionsForEnrolledLevels(allQuestions, enrolledLevels);
   return {
     user,
-    currentQuestion: null,
-    questionCount: questions.length,
-    levelCounts: countQuestionsByLevel(questions),
+    currentQuestion: chooseRandomQuestion(questions),
+    enrolledLevels,
+    questionPoolCount: questions.length,
+    questionCount: allQuestions.length,
     remainingUses,
     usageDate,
   };
@@ -207,22 +209,18 @@ export async function action({ request }: ActionFunctionArgs): Promise<ActionDat
       intent,
       questions,
       count: questions.length,
-      levelCounts: countQuestionsByLevel(questions),
     };
   }
 
   if (intent === "random") {
-    const level = String(formData.get("level") ?? "");
-    if (!isHskSelection(level)) {
-      return { intent, question: null, count: 0, level: "ALL" };
-    }
-    const questions = await prisma.aiPracticeQuestion.findMany({
-      where: {
-        ...visibleQuestionWhere(user.id),
-        ...(level === "ALL" ? {} : { level }),
-      },
-      select: QUESTION_SELECT,
-    });
+    const [allQuestions, enrolledLevels] = await Promise.all([
+      prisma.aiPracticeQuestion.findMany({
+        where: visibleQuestionWhere(user.id),
+        select: QUESTION_SELECT,
+      }),
+      getEnrolledHskLevels(user.id),
+    ]);
+    const questions = filterQuestionsForEnrolledLevels(allQuestions, enrolledLevels);
     const excludedIds = formData
       .getAll("excludeId")
       .filter((value): value is string => typeof value === "string" && value.length > 0)
@@ -231,7 +229,6 @@ export async function action({ request }: ActionFunctionArgs): Promise<ActionDat
       intent,
       question: chooseRandomQuestion(questions, excludedIds),
       count: questions.length,
-      level,
     };
   }
 
@@ -270,17 +267,20 @@ export async function action({ request }: ActionFunctionArgs): Promise<ActionDat
         meaning,
       },
     });
-    const questions = await prisma.aiPracticeQuestion.findMany({
-      where: visibleQuestionWhere(user.id),
-      select: QUESTION_SELECT,
-      orderBy: [{ ownerId: "asc" }, { createdAt: "desc" }],
-    });
+    const [questions, enrolledLevels] = await Promise.all([
+      prisma.aiPracticeQuestion.findMany({
+        where: visibleQuestionWhere(user.id),
+        select: QUESTION_SELECT,
+        orderBy: [{ ownerId: "asc" }, { createdAt: "desc" }],
+      }),
+      getEnrolledHskLevels(user.id),
+    ]);
     return {
       intent,
       success: true,
       questions,
       count: questions.length,
-      levelCounts: countQuestionsByLevel(questions),
+      practiceCount: filterQuestionsForEnrolledLevels(questions, enrolledLevels).length,
     };
   }
 
@@ -371,18 +371,17 @@ export default function StudentAiQaRoute() {
   const {
     user,
     currentQuestion,
+    enrolledLevels,
+    questionPoolCount: initialQuestionPoolCount,
     questionCount: initialQuestionCount,
-    levelCounts: initialLevelCounts,
     remainingUses: initialRemainingUses,
     usageDate: initialUsageDate,
   } = useLoaderData<typeof loader>();
   const [activeQuestion, setActiveQuestion] = useState<PracticeQuestion | null>(currentQuestion);
-  const [selectedHsk, setSelectedHsk] = useState<HskSelection | null>(null);
   const [questions, setQuestions] = useState<PracticeQuestion[]>([]);
   const [questionCount, setQuestionCount] = useState(initialQuestionCount);
-  const [levelCounts, setLevelCounts] = useState(initialLevelCounts);
-  const [questionPoolCount, setQuestionPoolCount] = useState(0);
-  const [seenQuestionIds, setSeenQuestionIds] = useState<string[]>([]);
+  const [questionPoolCount, setQuestionPoolCount] = useState(initialQuestionPoolCount);
+  const [seenQuestionIds, setSeenQuestionIds] = useState<string[]>(currentQuestion ? [currentQuestion.id] : []);
   const [remainingUses, setRemainingUses] = useState(initialRemainingUses);
   const [answer, setAnswer] = useState("");
   const [answerMode, setAnswerMode] = useState<"voice" | "text">("voice");
@@ -400,7 +399,6 @@ export default function StudentAiQaRoute() {
   const answerRef = useRef<HTMLTextAreaElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const questionFormRef = useRef<HTMLFormElement>(null);
-  const hskSelectorRef = useRef<HTMLElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const recordingChunksRef = useRef<Blob[]>([]);
@@ -473,7 +471,7 @@ export default function StudentAiQaRoute() {
     resetPracticeAnswer();
     if (!question) {
       setSeenQuestionIds([]);
-      toast.error("Chưa có câu hỏi ở cấp độ đã chọn. Hãy chọn cấp khác hoặc thêm câu hỏi.");
+      toast.error("Chưa có câu hỏi phù hợp với khóa học bạn đăng ký. Hãy thêm câu hỏi vào ngân hàng.");
       return;
     }
     setSeenQuestionIds((seen) =>
@@ -486,7 +484,6 @@ export default function StudentAiQaRoute() {
     if (result?.intent !== "list") return;
     setQuestions(result.questions);
     setQuestionCount(result.count);
-    setLevelCounts(result.levelCounts);
   }, [bankFetcher.data]);
 
   useEffect(() => {
@@ -499,10 +496,7 @@ export default function StudentAiQaRoute() {
     if (result.success) {
       setQuestions(result.questions);
       setQuestionCount(result.count);
-      setLevelCounts(result.levelCounts);
-      if (selectedHsk) {
-        setQuestionPoolCount(result.levelCounts[selectedHsk]);
-      }
+      setQuestionPoolCount(result.practiceCount);
       questionFormRef.current?.reset();
       toast.success("Đã lưu câu hỏi vào ngân hàng của bạn.");
     }
@@ -551,19 +545,9 @@ export default function StudentAiQaRoute() {
     bankFetcher.submit({ intent: "list" }, { method: "post" });
   }
 
-  function selectHsk(level: HskSelection) {
-    setSelectedHsk(level);
-    setActiveQuestion(null);
-    setQuestionPoolCount(levelCounts[level]);
-    setSeenQuestionIds([]);
-    resetPracticeAnswer();
-  }
-
   function chooseNextQuestion() {
-    if (!selectedHsk) return;
     const formData = new FormData();
     formData.set("intent", "random");
-    formData.set("level", selectedHsk);
     seenQuestionIds.forEach((id) => formData.append("excludeId", id));
     randomFetcher.submit(formData, { method: "post" });
   }
@@ -752,67 +736,6 @@ export default function StudentAiQaRoute() {
         </header>
 
         <div className="mx-auto w-full max-w-[960px] space-y-4 px-4 py-5 sm:px-6">
-          <section ref={hskSelectorRef} aria-labelledby="hsk-selection-title">
-            <Card className="rounded-2xl">
-              <CardHeader className="gap-1 px-5 py-4 sm:px-6">
-                <h2 id="hsk-selection-title" className="text-[15px] font-bold text-foreground">
-                  Chọn cấp độ HSK
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  Chọn cấp độ, sau đó lấy một câu hỏi ngẫu nhiên để bắt đầu.
-                </p>
-              </CardHeader>
-              <CardContent className="space-y-4 px-5 pb-5 sm:px-6 sm:pb-6">
-                <div role="group" aria-label="Chọn cấp độ HSK" className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-                  {HSK_LEVELS.filter((level) => levelCounts[level] > 0).map((level) => (
-                    <Button
-                      key={level}
-                      type="button"
-                      variant={selectedHsk === level ? "default" : "outline"}
-                      aria-pressed={selectedHsk === level}
-                      disabled={randomFetcher.state !== "idle" || recording || processingRecording || gradeFetcher.state !== "idle"}
-                      onClick={() => selectHsk(level)}
-                      className="h-11 justify-between px-3 hover:bg-primary hover:text-primary-foreground"
-                    >
-                      <span>{level}</span>
-                      <span className="text-xs tabular-nums opacity-75">{levelCounts[level]}</span>
-                    </Button>
-                  ))}
-                  <Button
-                    type="button"
-                    variant={selectedHsk === "ALL" ? "default" : "outline"}
-                    aria-pressed={selectedHsk === "ALL"}
-                    disabled={randomFetcher.state !== "idle" || recording || processingRecording || gradeFetcher.state !== "idle"}
-                    onClick={() => selectHsk("ALL")}
-                    className="h-11 justify-center px-3 text-xs hover:bg-primary hover:text-primary-foreground sm:text-sm"
-                  >
-                    Tất cả HSK
-                    <span className="ml-1.5 tabular-nums opacity-75">{levelCounts.ALL}</span>
-                  </Button>
-                </div>
-                <div className="flex flex-col gap-3 rounded-xl bg-muted/40 p-3 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-sm text-muted-foreground" aria-live="polite">
-                    {!selectedHsk
-                      ? "Chưa chọn cấp độ. Chọn HSK 1–5 hoặc tất cả HSK."
-                      : questionPoolCount === 0
-                        ? `Chưa có câu hỏi ${selectedHsk === "ALL" ? "nào trong ngân hàng" : `ở ${selectedHsk}`}. Hãy thêm câu hỏi hoặc chọn cấp khác.`
-                        : `${selectedHsk === "ALL" ? "Toàn bộ ngân hàng" : selectedHsk} có ${questionPoolCount} câu hỏi.`}
-                  </p>
-                  <Button
-                    type="button"
-                    onClick={chooseNextQuestion}
-                    disabled={!selectedHsk || questionPoolCount === 0 || randomFetcher.state !== "idle" || recording || processingRecording || gradeFetcher.state !== "idle"}
-                    className="shrink-0"
-                  >
-                    {randomFetcher.state !== "idle"
-                      ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />Đang lấy câu hỏi...</>
-                      : <><Shuffle className="mr-2 h-4 w-4" aria-hidden="true" />{activeQuestion ? "Lấy câu khác" : "Lấy câu hỏi"}</>}
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          </section>
-
           <section aria-labelledby="practice-question-title">
             <Card className="overflow-hidden rounded-2xl">
               <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-5 py-3">
@@ -827,29 +750,28 @@ export default function StudentAiQaRoute() {
                         {activeQuestion.topic}
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        Câu {seenQuestionIds.length} / {questionPoolCount} · đã xáo trộn
+                        Câu {seenQuestionIds.length} / {questionPoolCount}
                       </span>
                     </>
                   ) : (
-                    <span className="text-sm font-semibold">
-                      {selectedHsk ? `Câu hỏi ${selectedHsk === "ALL" ? "ngẫu nhiên" : selectedHsk}` : "Câu hỏi đang được ẩn"}
-                    </span>
+                    <span className="text-sm font-semibold">Câu hỏi ngẫu nhiên</span>
                   )}
                   {!activeQuestion && (
                     <span className="text-xs text-muted-foreground">{questionCount} câu trong ngân hàng</span>
                   )}
                 </div>
-                {activeQuestion && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => hskSelectorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-                    className="h-8 shrink-0 px-3 text-xs"
-                  >
-                    Đổi HSK
-                  </Button>
-                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={chooseNextQuestion}
+                  disabled={questionPoolCount === 0 || randomFetcher.state !== "idle" || recording || processingRecording || gradeFetcher.state !== "idle"}
+                  className="h-8 shrink-0 px-3 text-xs"
+                >
+                  {randomFetcher.state !== "idle"
+                    ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />Đang đổi câu...</>
+                    : <><Shuffle className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />{activeQuestion ? "Đổi câu hỏi khác" : "Lấy câu hỏi ngẫu nhiên"}</>}
+                </Button>
               </CardHeader>
               <CardContent className="flex flex-col justify-between gap-5 p-5 sm:flex-row sm:items-center sm:p-6">
                 {activeQuestion ? (
@@ -898,16 +820,18 @@ export default function StudentAiQaRoute() {
                   </>
                 ) : (
                   <div className="flex min-h-36 w-full flex-col items-center justify-center gap-3 text-center">
-                    <LockKeyhole className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
+                    <BookOpen className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
                     <p className="font-medium">
-                      {selectedHsk && questionPoolCount === 0 ? "Chưa có câu hỏi ở cấp độ này" : "Câu hỏi đang được ẩn"}
+                      {questionPoolCount === 0 ? "Chưa có câu hỏi phù hợp" : "Chưa có câu hỏi được chọn"}
                     </p>
                     <p className="max-w-sm text-sm text-muted-foreground">
-                      {selectedHsk && questionPoolCount === 0
-                        ? "Thêm câu hỏi đúng cấp HSK vào ngân hàng để luyện tập."
-                        : "Chọn cấp độ HSK phía trên rồi nhấn “Lấy câu hỏi” để bắt đầu."}
+                      {questionPoolCount === 0
+                        ? enrolledLevels.length > 0
+                          ? "Kho chưa có câu hỏi ở các cấp HSK bạn đăng ký. Hãy thêm câu hỏi vào ngân hàng."
+                          : "Ngân hàng câu hỏi đang trống. Hãy thêm câu hỏi để bắt đầu luyện tập."
+                        : "Bấm nút phía trên để lấy câu hỏi ngẫu nhiên."}
                     </p>
-                    {selectedHsk && questionPoolCount === 0 && (
+                    {questionPoolCount === 0 && (
                       <Button type="button" variant="outline" onClick={openQuestionBank}>
                         <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
                         Thêm câu hỏi
@@ -929,7 +853,7 @@ export default function StudentAiQaRoute() {
                     </h2>
                     <p className="mt-1 text-xs text-muted-foreground">
                       {!activeQuestion
-                        ? "Chọn cấp độ HSK và lấy câu hỏi trước khi trả lời."
+                        ? "Hãy lấy câu hỏi ngẫu nhiên trước khi trả lời."
                         : `${answerMode === "voice" ? "Tối đa 90 giây" : "Tối đa 3.000 ký tự"} · Lượt chấm đặt lại lúc 00:00 giờ Việt Nam`}
                     </p>
                   </div>

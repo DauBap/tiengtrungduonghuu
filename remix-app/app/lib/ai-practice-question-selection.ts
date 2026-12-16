@@ -1,3 +1,12 @@
+export function filterQuestionsForEnrolledLevels<T extends { level: string }>(
+  questions: readonly T[],
+  enrolledLevels: readonly string[],
+): readonly T[] {
+  return enrolledLevels.length > 0
+    ? questions.filter((question) => enrolledLevels.includes(question.level))
+    : questions;
+}
+
 export function chooseRandomQuestion<T extends { id: string }>(
   questions: readonly T[],
   excludedIds?: string | readonly string[] | null,
