@@ -10,6 +10,7 @@ export class GeminiGradingError extends Error {
 }
 
 type PracticeQuestion = {
+  level: string;
   hanzi: string;
   pinyin: string;
   meaning: string;
@@ -33,11 +34,18 @@ const categorySchema = z.object({
   errors: z.array(errorSchema).max(8),
 });
 
+const suggestedAnswerSchema = z.object({
+  hanzi: z.string().min(1).max(1000),
+  pinyin: z.string().min(1).max(2000),
+  meaning: z.string().min(1).max(2000),
+});
+
 const modelGradeSchema = z.object({
   status: z.enum(["graded", "ungradable"]),
   transcript: z.string().max(4000),
   ungradableReason: z.string().max(600),
   overallFeedback: z.string().max(1200),
+  suggestedAnswer: suggestedAnswerSchema,
   pronunciation: categorySchema.optional(),
   fluency: categorySchema.optional(),
   grammar: categorySchema.optional(),
@@ -86,6 +94,15 @@ function responseSchema(mode: GradeInput["mode"]) {
     transcript: { type: "string" },
     ungradableReason: { type: "string" },
     overallFeedback: { type: "string" },
+    suggestedAnswer: {
+      type: "object",
+      properties: {
+        hanzi: { type: "string" },
+        pinyin: { type: "string" },
+        meaning: { type: "string" },
+      },
+      required: ["hanzi", "pinyin", "meaning"],
+    },
     grammar: categoryJsonSchema(CRITERION_MAXIMUMS.grammar),
     vocabulary: categoryJsonSchema(CRITERION_MAXIMUMS.vocabulary),
     content: categoryJsonSchema(CRITERION_MAXIMUMS.content),
@@ -99,7 +116,7 @@ function responseSchema(mode: GradeInput["mode"]) {
   return {
     type: "object",
     properties,
-    required: ["status", "transcript", "ungradableReason", "overallFeedback"],
+    required: ["status", "transcript", "ungradableReason", "overallFeedback", "suggestedAnswer"],
   };
 }
 
@@ -110,6 +127,7 @@ function buildPrompt(input: GradeInput) {
     question.pinyin ? `Pinyin: ${question.pinyin}` : "",
     `Nghĩa tham khảo: ${question.meaning}`,
     `Chủ đề: ${question.topic}`,
+    `Cấp độ: ${question.level}`,
   ].filter(Boolean).join("\n");
 
   const modeInstructions = input.mode === "voice"
@@ -127,6 +145,8 @@ NGUYÊN TẮC BẮT BUỘC
 - Phân biệt lỗi nghiêm trọng (làm đổi nghĩa, khó hiểu, sai cấu trúc/từ cốt lõi) và lỗi nhỏ (lỡ lời nhẹ, không đổi nghĩa). Chỉ nêu lỗi có bằng chứng.
 - Chấp nhận cách diễn đạt khác nếu đúng nghĩa và phù hợp. Không phạt giọng vùng miền nếu không làm giảm khả năng hiểu.
 - Phản hồi bằng tiếng Việt. Khi nêu sửa câu tiếng Trung, kèm câu chữ Hán và pinyin.
+- Tạo suggestedAnswer gồm 1–2 câu trả lời mẫu tự nhiên, phong phú hơn nhưng phù hợp cấp ${question.level} và đúng trọng tâm câu hỏi. Dựa trên nội dung học viên thực sự trả lời; giữ nguyên sự thật và ý định, không tự bịa tên, nơi ở, nghề nghiệp, sở thích hoặc trải nghiệm cá nhân. Khi có căn cứ, thêm một chi tiết hoặc lời giải thích liên quan để câu trả lời đầy đủ hơn; nếu không, cải thiện cách diễn đạt mà không thêm dữ kiện.
+- suggestedAnswer phải có chữ Hán, pinyin có dấu thanh và nghĩa tiếng Việt tương ứng. Đây là một phương án tham khảo, không phải đáp án duy nhất.
 - Chỉ trả JSON theo schema đã cho; không thêm Markdown.
 
 ${modeInstructions}
@@ -140,6 +160,7 @@ ${questionContext}
 - vocabulary: độ chính xác, phù hợp và đa dạng từ vựng /15.
 - content: mức độ trả lời đúng câu hỏi và hoàn thành các ý được hỏi /20.
 - Mỗi tiêu chí có score là số nguyên trong giới hạn, feedback ngắn, errors là danh sách lỗi có severity serious hoặc minor, nội dung quan sát được, cách sửa và giải thích.
+- Luôn trả suggestedAnswer ngay cả khi câu trả lời chưa đủ dữ liệu để chấm; khi đó hãy tạo mẫu ngắn, an toàn dựa trên câu hỏi.
 - Nếu không có lời nói đủ rõ để đánh giá, status phải là "ungradable", ghi rõ lý do và không đưa ra điểm giả.`;
 }
 
@@ -177,6 +198,7 @@ export function normalizeGeminiGrade(
       grammar: null,
       vocabulary: null,
       content: null,
+      suggestedAnswer: result.suggestedAnswer,
       overallFeedback: result.overallFeedback,
       ungradableReason: result.ungradableReason || "Không có đủ dữ liệu rõ ràng để chấm.",
     };
@@ -215,6 +237,7 @@ export function normalizeGeminiGrade(
     grammar,
     vocabulary,
     content,
+    suggestedAnswer: result.suggestedAnswer,
     overallFeedback: result.overallFeedback,
     ungradableReason: "",
   };

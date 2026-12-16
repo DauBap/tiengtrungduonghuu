@@ -14,6 +14,12 @@ export type HskkCriterionResult = {
   errors: HskkGradingError[];
 };
 
+export type HskkSuggestedAnswer = {
+  hanzi: string;
+  pinyin: string;
+  meaning: string;
+};
+
 export type HskkGradeResult = {
   mode: "voice" | "text";
   status: "graded" | "ungradable";
@@ -25,6 +31,7 @@ export type HskkGradeResult = {
   grammar: HskkCriterionResult | null;
   vocabulary: HskkCriterionResult | null;
   content: HskkCriterionResult | null;
+  suggestedAnswer: HskkSuggestedAnswer | null;
   overallFeedback: string;
   ungradableReason: string;
 };

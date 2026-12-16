@@ -113,6 +113,40 @@ function CriterionScore({ label, result }: { label: string; result: NonNullable<
   );
 }
 
+function SuggestedAnswer({ result }: { result: NonNullable<HskkGradeResult["suggestedAnswer"]> }) {
+  return (
+    <section aria-labelledby="suggested-answer-title" className="space-y-2 rounded-xl border border-primary/20 bg-primary/5 p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h3 id="suggested-answer-title" className="font-semibold">Gợi ý câu trả lời hay hơn</h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Một cách diễn đạt tham khảo, không phải đáp án duy nhất.
+          </p>
+        </div>
+        <Button
+          type="button"
+          size="icon"
+          variant="outline"
+          aria-label="Nghe câu trả lời gợi ý"
+          onClick={() => {
+            if (!speakChinese(result.hanzi)) {
+              toast.error("Trình duyệt hiện không hỗ trợ phát âm.");
+            }
+          }}
+          className="shrink-0"
+        >
+          <Volume2 className="h-4 w-4" aria-hidden="true" />
+        </Button>
+      </div>
+      <p className="break-words font-cn text-lg font-semibold leading-relaxed text-foreground">
+        {result.hanzi}
+      </p>
+      <p className="text-sm font-medium text-primary">{result.pinyin}</p>
+      <p className="text-sm text-muted-foreground">{result.meaning}</p>
+    </section>
+  );
+}
+
 async function convertRecordingToWav(recording: Blob): Promise<Blob> {
   const context = new AudioContext();
   try {
@@ -288,7 +322,7 @@ export async function action({ request }: ActionFunctionArgs): Promise<ActionDat
     const questionId = String(formData.get("questionId") ?? "");
     const question = await prisma.aiPracticeQuestion.findFirst({
       where: { id: questionId, ...visibleQuestionWhere(user.id) },
-      select: { hanzi: true, pinyin: true, meaning: true, topic: true },
+      select: { level: true, hanzi: true, pinyin: true, meaning: true, topic: true },
     });
     if (!question) {
       return { intent, success: false, error: "Không tìm thấy câu hỏi này. Hãy chọn lại câu hỏi." };
@@ -1091,12 +1125,15 @@ export default function StudentAiQaRoute() {
               </CardHeader>
               <CardContent className="space-y-5 px-5 pb-5 pt-0 sm:px-6 sm:pb-6">
                 {gradeResult?.status === "ungradable" ? (
-                  <div role="status" className="space-y-2 rounded-xl border bg-muted/30 p-4">
-                    <p className="font-medium">Chưa đủ dữ liệu để chấm</p>
-                    <p className="text-sm text-muted-foreground">
-                      {gradeResult.ungradableReason || "Câu trả lời chưa đủ rõ để đánh giá."}
-                    </p>
-                  </div>
+                  <>
+                    <div role="status" className="space-y-2 rounded-xl border bg-muted/30 p-4">
+                      <p className="font-medium">Chưa đủ dữ liệu để chấm</p>
+                      <p className="text-sm text-muted-foreground">
+                        {gradeResult.ungradableReason || "Câu trả lời chưa đủ rõ để đánh giá."}
+                      </p>
+                    </div>
+                    {gradeResult.suggestedAnswer && <SuggestedAnswer result={gradeResult.suggestedAnswer} />}
+                  </>
                 ) : gradeResult?.status === "graded" ? (
                   <>
                     <div className="flex flex-col gap-2 rounded-xl border bg-muted/30 p-4 sm:flex-row sm:items-end sm:justify-between">
@@ -1118,6 +1155,9 @@ export default function StudentAiQaRoute() {
                         </h3>
                         <p className="rounded-xl bg-muted/30 p-3 font-cn text-base">{gradeResult.transcript}</p>
                       </div>
+                    )}
+                    {gradeResult.suggestedAnswer && (
+                      <SuggestedAnswer result={gradeResult.suggestedAnswer} />
                     )}
                     <div className="space-y-4">
                       {gradeResult.pronunciation && (
