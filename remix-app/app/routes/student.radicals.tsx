@@ -36,16 +36,6 @@ type QuizState = {
   answered: number;
 };
 
-function hskLabel(level: number, courseCode: string) {
-  const levelLabel = level === 7 ? "HSK 7–9" : `HSK ${level}`;
-  const version = courseCode.match(/-(2\.0|3\.0)$/)?.[1];
-  return version ? `${levelLabel} · ${version}` : `${levelLabel} · ${courseCode}`;
-}
-
-function isSupportedHskCourseCode(code: string) {
-  return /^HSK(?:[1-6]|7-9)-(?:2|3)\.0$/.test(code);
-}
-
 function shuffle<T>(items: T[]) {
   const shuffled = [...items];
   for (let index = shuffled.length - 1; index > 0; index -= 1) {
@@ -55,8 +45,11 @@ function shuffle<T>(items: T[]) {
   return shuffled;
 }
 
-function createQuizQuestion(score = 0, answered = 0): QuizState {
-  const [correct, ...choices] = shuffle(RADICALS).slice(0, 4);
+function createQuizQuestion(radicals: Radical[], score = 0, answered = 0): QuizState {
+  const [correct, ...choices] = shuffle(radicals).slice(0, 4);
+  if (!correct || choices.length < 3) {
+    throw new Error("Cần ít nhất bốn bộ thủ để bắt đầu luyện nhận diện.");
+  }
   return {
     correctId: correct.id,
     choices: shuffle([correct, ...choices]),
@@ -75,59 +68,28 @@ export function meta() {
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const user = await requireRole(request, ["student"]);
-  const courses = await prisma.course.findMany({
-    where: {
-      status: "PUBLISHED",
-      hskLevel: { gte: 1, lte: 7 },
-      code: { startsWith: "HSK" },
-    },
-    orderBy: [{ hskLevel: "asc" }, { code: "asc" }],
-    select: {
-      code: true,
-      hskLevel: true,
-      lessons: {
-        orderBy: { order: "asc" },
-        select: {
-          order: true,
-          title: true,
-          content: {
-            orderBy: { order: "asc" },
-            select: {
-              id: true,
-              chinese: true,
-              pinyin: true,
-              translation: true,
-              audioUrl: true,
-            },
-          },
-        },
-      },
-    },
-  });
-
-  const vocabularyBySourceKey = new Map<string, RadicalVocabulary>();
-  for (const course of courses.filter(({ code }) => isSupportedHskCourseCode(code))) {
-    for (const lesson of course.lessons) {
-      for (const word of lesson.content) {
-        const key = `${course.code}:${lesson.order}:${word.chinese}:${word.pinyin.trim()}`;
-        vocabularyBySourceKey.set(key, {
-          ...word,
-          hskLevel: course.hskLevel,
-          courseCode: course.code,
-          hskLabel: hskLabel(course.hskLevel, course.code),
-          lesson: lesson.order,
-          lessonTitle: lesson.title,
-        });
-      }
-    }
-  }
-
-  const vocabulary = [...vocabularyBySourceKey.values()].sort((left, right) =>
-    left.hskLevel - right.hskLevel
-    || left.courseCode.localeCompare(right.courseCode)
-    || left.lesson - right.lesson
-    || left.chinese.localeCompare(right.chinese, "zh-CN"),
-  );
+  const [radicalRecords, vocabularyRecords] = await Promise.all([
+    prisma.radicalCard.findMany({
+      orderBy: [{ hskLevel: "asc" }, { sortOrder: "asc" }],
+    }),
+    prisma.radicalVocabulary.findMany({
+      orderBy: [{ hskLevel: "asc" }, { lesson: "asc" }, { sortOrder: "asc" }],
+    }),
+  ]);
+  const categoryByGlyph = new Map(RADICALS.map(({ glyph, category }) => [glyph, category]));
+  const radicals: Radical[] = radicalRecords.map((record) => ({
+    ...record,
+    variant: record.variant
+      ? `${record.variant}${record.variantPinyin ? ` (${record.variantPinyin})` : ""}`
+      : null,
+    category: categoryByGlyph.get(record.glyph) ?? "other",
+  }));
+  const vocabulary: RadicalVocabulary[] = vocabularyRecords.map((record) => ({
+    ...record,
+    courseCode: String(record.hskLevel),
+    hskLabel: `HSK ${record.hskLevel}`,
+    audioUrl: null,
+  }));
   const levelByCourseCode = new Map<string, { value: string; label: string; wordCount: number }>();
   for (const word of vocabulary) {
     const level = levelByCourseCode.get(word.courseCode) ?? {
@@ -142,19 +104,20 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   return {
     user,
+    radicals,
     levels,
     vocabulary,
   };
 }
 
 export default function StudentRadicalsRoute() {
-  const { user, levels, vocabulary } = useLoaderData<typeof loader>();
+  const { user, radicals, levels, vocabulary } = useLoaderData<typeof loader>();
   const [category, setCategory] = useState<(typeof RADICAL_CATEGORIES)[number]["id"]>("all");
   const [search, setSearch] = useState("");
   const [strokeFilter, setStrokeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [hskFilter, setHskFilter] = useState<HskFilter>("all");
-  const [selectedId, setSelectedId] = useState(RADICALS[0].id);
+  const [selectedId, setSelectedId] = useState(radicals[0]?.id ?? "");
   const [masteredIds, setMasteredIds] = useState<Set<string>>(new Set());
   const [hydrated, setHydrated] = useState(false);
   const [studyMode, setStudyMode] = useState(false);
@@ -165,7 +128,7 @@ export default function StudentRadicalsRoute() {
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
-      setMasteredIds(new Set(parseMasteredRadicalIds(saved)));
+      setMasteredIds(new Set(parseMasteredRadicalIds(saved, radicals)));
     } catch {
       toast.error("Không thể đọc tiến độ bộ thủ đã lưu trên thiết bị này.");
     } finally {
@@ -193,14 +156,15 @@ export default function StudentRadicalsRoute() {
   }, [quizOpen]);
 
   const examplesByRadical = useMemo(
-    () => new Map(RADICALS.map((radical) => [
+    () => new Map(radicals.map((radical) => [
       radical.id,
       getRadicalExamples(radical, vocabulary),
     ])),
-    [vocabulary],
+    [radicals, vocabulary],
   );
   const normalizedSearch = search.trim().toLocaleLowerCase("vi");
-  const visibleRadicals = RADICALS.filter((radical) => {
+  const visibleRadicals = radicals.filter((radical) => {
+    if (hskFilter !== "all" && String(radical.hskLevel) !== hskFilter) return false;
     if (category !== "all" && radical.category !== category) return false;
     if (strokeFilter !== "all") {
       const matchesStroke = strokeFilter === "5+"
@@ -242,11 +206,11 @@ export default function StudentRadicalsRoute() {
       )
     : [];
   const linkedVocabularyCount = new Set(
-    RADICALS.flatMap((radical) => examplesByRadical.get(radical.id) ?? [])
+    radicals.flatMap((radical) => examplesByRadical.get(radical.id) ?? [])
     .filter((example) => hskFilter === "all" || example.courseCode === hskFilter)
       .map(({ id }) => id),
   ).size;
-  const currentQuestion = RADICALS.find(({ id }) => id === quiz?.correctId) ?? null;
+  const currentQuestion = radicals.find(({ id }) => id === quiz?.correctId) ?? null;
 
   function toggleMastered(id: string) {
     const wasMastered = masteredIds.has(id);
@@ -290,9 +254,9 @@ export default function StudentRadicalsRoute() {
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">
             <Button type="button" variant="outline" onClick={() => {
-              setQuiz(createQuizQuestion());
+              setQuiz(createQuizQuestion(radicals));
               setQuizOpen(true);
-            }}>
+            }} disabled={radicals.length < 4}>
               <Brain className="mr-2 h-4 w-4" aria-hidden="true" />
               Luyện nhận diện
             </Button>
@@ -309,9 +273,9 @@ export default function StudentRadicalsRoute() {
 
         <section aria-label="Tiến độ bộ thủ" className="grid grid-cols-2 divide-x divide-y rounded-lg border bg-card md:grid-cols-4 md:divide-y-0">
           {[
-            { label: "Tổng bộ thủ", value: RADICALS.length },
+            { label: "Tổng bộ thủ", value: radicals.length },
             { label: "Đã ghi nhớ", value: masteredIds.size },
-            { label: "Chưa thuộc", value: RADICALS.length - masteredIds.size },
+            { label: "Chưa thuộc", value: Math.max(0, radicals.length - masteredIds.size) },
             { label: "Từ vựng liên quan", value: linkedVocabularyCount },
           ].map((item) => (
             <div key={item.label} className="min-w-0 px-4 py-3.5 sm:px-5">
@@ -447,9 +411,16 @@ export default function StudentRadicalsRoute() {
                       )}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="rounded bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
-                          {radical.strokes} nét
-                        </span>
+                        <div className="flex min-w-0 flex-wrap items-center gap-1">
+                          <span className="rounded bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
+                            {radical.hskLevel ? `HSK ${radical.hskLevel} · ` : ""}{radical.strokes} nét
+                          </span>
+                          {radical.frequent && (
+                            <span className="rounded bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
+                              Hay gặp
+                            </span>
+                          )}
+                        </div>
                         <button
                           type="button"
                           aria-label={`${isMastered ? "Bỏ đánh dấu" : "Đánh dấu"} ${radical.name} đã thuộc`}
@@ -644,7 +615,7 @@ export default function StudentRadicalsRoute() {
               <Button type="button" variant="outline" onClick={() => setQuizOpen(false)}>Đóng</Button>
               <Button
                 type="button"
-                onClick={() => setQuiz(createQuizQuestion(quiz.score, quiz.answered))}
+                onClick={() => setQuiz(createQuizQuestion(radicals, quiz.score, quiz.answered))}
               >
                 Câu tiếp theo
               </Button>

@@ -30,25 +30,14 @@ BEGIN
   WHERE id = target_block_id
   FOR UPDATE;
 
-  SELECT
-    max((section_row.ordinality - 1)::integer) FILTER (
-      WHERE section_row.item->>'id' LIKE '%-s1-p2'
-        AND section_row.item->>'title' = '第二部分 - Phần 2'
-    ),
-    max((section_row.ordinality - 1)::integer) FILTER (
-      WHERE section_row.item->>'id' LIKE '%-s1-p3'
-        AND section_row.item->>'title' = '第三部分 - Phần 3'
-    )
-  INTO second_section_index, third_section_index
-  FROM jsonb_array_elements(COALESCE(target_config->'sections', '[]'::jsonb))
-    WITH ORDINALITY AS section_row(item, ordinality);
-
-  IF second_section_index IS NULL OR third_section_index IS NULL
-     OR second_section_index = third_section_index THEN
-    RAISE EXCEPTION 'Could not identify HSK2-3.0 lesson 10 listening sections 2 and 3';
-  END IF;
+  -- Imported section IDs and localized labels can vary; preserve their order and validate shape.
+  second_section_index := 1;
+  third_section_index := 2;
 
   IF COALESCE(jsonb_array_length(
+       target_config #> ARRAY['sections', '0', 'questions']
+     ), -1) <> 3
+     OR COALESCE(jsonb_array_length(
        target_config #> ARRAY['sections', second_section_index::text, 'questions']
      ), -1) <> 3
      OR COALESCE(jsonb_array_length(

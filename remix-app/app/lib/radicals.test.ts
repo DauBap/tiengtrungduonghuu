@@ -80,3 +80,18 @@ test("mastered radical progress rejects malformed data and unknown IDs", () => {
   );
   assert.throws(() => parseMasteredRadicalIds("{}"), /danh sách/);
 });
+
+test("mastered radical progress migrates legacy IDs to matching HSK records", () => {
+  const legacyRadical = RADICALS.find(({ id }) => id === "r_ren");
+  assert.ok(legacyRadical);
+  const importedRadicals = [1, 2].map((hskLevel) => ({
+    ...legacyRadical,
+    id: `radical_hsk${hskLevel}_4ebb`,
+    hskLevel,
+  }));
+
+  assert.deepEqual(
+    parseMasteredRadicalIds('["r_ren"]', importedRadicals),
+    importedRadicals.map(({ id }) => id),
+  );
+});

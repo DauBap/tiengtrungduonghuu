@@ -1,7 +1,8 @@
-export type RadicalCategory = "people" | "nature" | "objects";
+export type RadicalCategory = "people" | "nature" | "objects" | "other";
 
 export interface Radical {
   id: string;
+  hskLevel?: number;
   glyph: string;
   variant: string | null;
   name: string;
@@ -12,6 +13,7 @@ export interface Radical {
   meaning: string;
   hint: string;
   exampleCharacters: string[];
+  frequent?: boolean;
 }
 
 export interface RadicalVocabulary {
@@ -273,6 +275,7 @@ export const RADICAL_CATEGORIES: { id: RadicalCategory | "all"; label: string }[
   { id: "people", label: "Con người & cảm xúc" },
   { id: "nature", label: "Thiên nhiên & thời gian" },
   { id: "objects", label: "Nhà cửa & đồ vật" },
+  { id: "other", label: "Nhóm khác" },
 ];
 
 export function getRadicalExamples(
@@ -301,7 +304,10 @@ export function getRadicalExamples(
   );
 }
 
-export function parseMasteredRadicalIds(value: string | null): string[] {
+export function parseMasteredRadicalIds(
+  value: string | null,
+  radicals: readonly Radical[] = RADICALS,
+): string[] {
   if (value === null) return [];
 
   const parsed: unknown = JSON.parse(value);
@@ -309,8 +315,17 @@ export function parseMasteredRadicalIds(value: string | null): string[] {
     throw new TypeError("Tiến độ bộ thủ phải là một danh sách.");
   }
 
-  const validIds = new Set(RADICALS.map(({ id }) => id));
-  return [...new Set(parsed.filter(
-    (id): id is string => typeof id === "string" && validIds.has(id),
-  ))];
+  const validIds = new Set(radicals.map(({ id }) => id));
+  const legacyGlyphById = new Map(RADICALS.map(({ id, glyph }) => [id, glyph]));
+  const migratedIds = parsed.flatMap((id) => {
+    if (typeof id !== "string") return [];
+    if (validIds.has(id)) return [id];
+
+    const legacyGlyph = legacyGlyphById.get(id);
+    if (!legacyGlyph) return [];
+    return radicals
+      .filter(({ glyph }) => glyph === legacyGlyph)
+      .map(({ id: radicalId }) => radicalId);
+  });
+  return [...new Set(migratedIds)];
 }

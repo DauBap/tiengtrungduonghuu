@@ -123,6 +123,43 @@ model Course {
   documents       CourseDocument[]
 }
 
+model RadicalCard {
+  id                 String   @id
+  hskLevel           Int
+  glyph              String
+  name               String
+  variant            String?
+  variantPinyin      String?
+  pinyin             String
+  pronunciation      String
+  strokes            Int
+  meaning            String
+  hint               String
+  exampleCharacters  String[] @default([])
+  frequent           Boolean  @default(false)
+  sortOrder          Int
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @default(now()) @updatedAt
+
+  @@unique([hskLevel, glyph])
+  @@index([hskLevel, sortOrder])
+}
+
+model RadicalVocabulary {
+  id          String   @id
+  hskLevel    Int
+  chinese     String
+  pinyin      String
+  translation String
+  lesson      Int
+  lessonTitle String
+  sortOrder   Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  @@index([hskLevel, lesson, sortOrder])
+}
+
 model CourseDocument {
   id        String   @id @default(cuid())
   courseId  String
