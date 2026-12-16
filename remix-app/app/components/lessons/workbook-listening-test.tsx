@@ -402,7 +402,7 @@ export function WorkbookListeningTest({
                         {(option.text || (showPinyin && option.pinyin)) && (
                           <span className="min-w-0 flex-1">
                             {option.text && <span className="content-text hanzi-display block">{option.text}</span>}
-                            {showPinyin && option.pinyin && <span className="content-text pinyin-text block text-xs text-muted-foreground">{option.pinyin}</span>}
+                            {showPinyin && option.pinyin && <span className="content-text pinyin-text mt-1 block text-xs text-muted-foreground">{option.pinyin}</span>}
                           </span>
                         )}
                         {option.id === section.example?.correctAnswer && (
@@ -614,7 +614,7 @@ function QuestionCard({
               {(option.text || (showPinyin && option.pinyin)) && (
                 <span className={cn("min-w-0 flex-1", horizontalChoices && "break-words text-xs")}>
                   {option.text && <span className="content-text hanzi-display block">{option.text}</span>}
-                  {showPinyin && option.pinyin && <span className={cn("option-pinyin content-text pinyin-text block text-xs text-muted-foreground", horizontalChoices && "text-[10px]")}>{option.pinyin}</span>}
+                  {showPinyin && option.pinyin && <span className={cn("option-pinyin content-text pinyin-text mt-1 block text-xs text-muted-foreground", horizontalChoices && "text-[10px]")}>{option.pinyin}</span>}
                 </span>
               )}
               {showAsCorrect && (
