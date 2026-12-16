@@ -1932,7 +1932,10 @@
                         lessons.set(order, { order, title: `Bài ${order} (CSV)`, wordCount });
                     }
                 });
-                return [...lessons.values()].sort((a, b) => a.order - b.order);
+                return [...lessons.values()]
+                    .filter(lesson => lesson.wordCount > 0)
+                    .sort((a, b) => a.order - b.order)
+                    .map((lesson, index) => ({ ...lesson, displayOrder: index + 1 }));
             },
 
             escapeHtml(value) {
@@ -2004,15 +2007,14 @@
                 const levelData = this.getSelectedLevelData();
                 const lessons = this.getLessonOptions();
                 if (!levelData || lessons.length === 0) {
-                    container.textContent = `Cấp độ ${this.selectedHsk} chưa có bài học trong cơ sở dữ liệu.`;
+                    container.textContent = `Cấp độ ${this.selectedHsk} chưa có bài học có từ vựng trong cơ sở dữ liệu.`;
                     return;
                 }
 
                 if (this.scopeMode === 'all') {
-                    const lessonsWithWords = lessons.filter(lesson => lesson.wordCount > 0).length;
                     container.innerHTML = `
                         <div class="flex items-center justify-between text-xs text-slate-300 py-2 px-1">
-                            <span>Đã chọn <strong>${lessons.length} bài</strong> của <strong>${this.escapeHtml(levelData.courseTitle)}</strong> · ${lessonsWithWords} bài có từ vựng.</span>
+                            <span>Đã chọn <strong>${lessons.length} bài có từ vựng</strong> của <strong>${this.escapeHtml(levelData.courseTitle)}</strong>.</span>
                             <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">Tất cả</span>
                         </div>`;
                 } else if (this.scopeMode === 'multi') {
@@ -2020,35 +2022,31 @@
                         <div class="flex flex-wrap gap-1.5 max-h-[136px] overflow-y-auto py-1">
                             ${lessons.map(lesson => {
                                 const checked = this.selectedLessons.has(lesson.order);
-                                const unavailable = lesson.wordCount === 0;
-                                const lessonTitle = lesson.title || `Bài ${lesson.order}`;
+                                const lessonTitle = lesson.title || `Bài ${lesson.displayOrder}`;
                                 const title = this.escapeHtml(`${lessonTitle} · ${lesson.wordCount} từ`);
                                 const shortTitle = lessonTitle.length > 12
                                     ? `${lessonTitle.slice(0, 11)}…`
                                     : lessonTitle;
-                                const style = unavailable
-                                    ? 'bg-slate-900 border-slate-800 text-slate-600'
-                                    : checked
-                                        ? 'bg-pink-600/90 border-pink-400 text-white'
-                                        : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-white';
-                                return `<button type="button" ${unavailable ? 'disabled' : `onclick="Lobby.toggleLesson(${lesson.order}, this)"`}
+                                const style = checked
+                                    ? 'bg-pink-600/90 border-pink-400 text-white'
+                                    : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-white';
+                                return `<button type="button" onclick="Lobby.toggleLesson(${lesson.order}, this)"
                                     aria-pressed="${checked}"
-                                    title="${title}" aria-label="Bài ${lesson.order}: ${title}"
+                                    title="${title}" aria-label="Bài ${lesson.displayOrder}: ${title}"
                                     class="px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
                                         style
-                                    }"><span>Bài ${lesson.order}</span><span class="ml-1 inline-block max-w-[96px] truncate align-bottom font-medium opacity-80">${this.escapeHtml(shortTitle)}</span></button>`;
+                                    }"><span>Bài ${lesson.displayOrder}</span><span class="ml-1 inline-block max-w-[96px] truncate align-bottom font-medium opacity-80">${this.escapeHtml(shortTitle)}</span></button>`;
                             }).join('')}
                         </div>`;
                 } else if (this.scopeMode === 'range') {
                     const renderOptions = selectedOrder => lessons.map(lesson => {
-                        const lessonTitle = lesson.title || `Bài ${lesson.order}`;
+                        const lessonTitle = lesson.title || `Bài ${lesson.displayOrder}`;
                         const shortTitle = lessonTitle.length > 24
                             ? `${lessonTitle.slice(0, 23)}...`
                             : lessonTitle;
-                        const unavailable = lesson.wordCount === 0;
-                        return `<option value="${lesson.order}" ${unavailable ? 'disabled' : ''}
+                        return `<option value="${lesson.order}"
                             ${lesson.order === selectedOrder ? 'selected' : ''}>
-                            Bài ${lesson.order} · ${this.escapeHtml(shortTitle)}${unavailable ? ' (chưa có từ)' : ''}
+                            Bài ${lesson.displayOrder} · ${this.escapeHtml(shortTitle)}
                         </option>`;
                     }).join('');
                     const startOptions = renderOptions(this.rangeStart);
