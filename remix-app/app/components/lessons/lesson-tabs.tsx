@@ -23,7 +23,7 @@ interface LessonTabsProps {
 
 export function LessonTabs({ activeTab, onTabChange, availableTypes, hasQuiz, progressStates = EMPTY_PROGRESS_STATES }: LessonTabsProps) {
   const baseTab = "lesson-tab flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap";
-  const ordered = ["FLASHCARD", "LISTENING", "VOCABULARY", "LESSON", "PHONETICS", "TEST", "GRAMMAR", "TRANSLATION", "WORKBOOK"] as const;
+  const ordered = ["VOCABULARY", "FLASHCARD", "LESSON", "LISTENING", "GRAMMAR", "TRANSLATION", "WORKBOOK", "TEST", "PHONETICS"] as const;
   const getTabStatus = (type: LessonTab) => progressStates[type === "TEST" ? "VOCABULARY_TEST" : type] ?? "NOT_STARTED";
   const getTabStatusClasses = (type: LessonTab, isActive = false) => {
     const state = getTabStatus(type);

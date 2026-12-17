@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useFetcher } from "react-router";
 import { cn } from "~/lib/utils";
-import { LayoutDashboard, BookOpen, User, Users, LogOut, Menu, X, School, ListChecks, FileCheck2, CalendarDays, Volume2, ClipboardCheck, Brush, GraduationCap, ClipboardList, ChevronDown, Gamepad2, TrendingUp, Video, Radical, MessageCircle } from "lucide-react";
+import { LayoutDashboard, BookOpen, User, Users, LogOut, Menu, X, School, ListChecks, CalendarDays, Volume2, ClipboardCheck, Brush, GraduationCap, ClipboardList, ChevronDown, Gamepad2, TrendingUp, Video, Radical, MessageCircle } from "lucide-react";
 import type { UserRole, SessionUser } from "~/lib/session.server";
 import { Button } from "~/components/ui/button";
 import { Avatar, AvatarFallback } from "~/components/ui/avatar";
@@ -63,8 +63,6 @@ const ROLE_NAV: Record<UserRole, NavItem[]> = {
       icon: BookOpen,
       children: [
         { label: "Khóa học", href: "/admin/courses", icon: BookOpen },
-        { label: "Bài thi", href: "/admin/exams", icon: FileCheck2 },
-        { label: "Kho câu hỏi", href: "/admin/question-bank", icon: ListChecks },
         { label: "Duyệt góp ý nội dung", href: "/admin/content-corrections", icon: ClipboardList },
       ],
     },

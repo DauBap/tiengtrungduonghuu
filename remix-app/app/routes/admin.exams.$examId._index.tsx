@@ -48,6 +48,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   await requireRole(request, ["admin"]);
   const examId = params.examId!;
+  const exam = await prisma.exam.findUnique({ where: { id: examId }, select: { id: true } });
+  if (!exam) throw new Response("Không tìm thấy bài thi", { status: 404 });
   const form = await request.formData();
   const intent = String(form.get("intent"));
 

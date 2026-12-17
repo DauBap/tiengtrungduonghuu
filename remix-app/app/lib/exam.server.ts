@@ -114,6 +114,16 @@ export async function createExam(input: ExamInput, createdById: string) {
     return { ok: false as const, error: "Mã đề này đã tồn tại", field: "code" };
   }
 
+  let order = 0;
+  if (input.courseId) {
+    const [lastLesson, lastReview, lastExam] = await Promise.all([
+      prisma.lesson.findFirst({ where: { courseId: input.courseId }, orderBy: { order: "desc" }, select: { order: true } }),
+      prisma.courseReviewSet.findFirst({ where: { courseId: input.courseId }, orderBy: { order: "desc" }, select: { order: true } }),
+      prisma.exam.findFirst({ where: { courseId: input.courseId }, orderBy: { order: "desc" }, select: { order: true } }),
+    ]);
+    order = Math.max(lastLesson?.order ?? 0, lastReview?.order ?? 0, lastExam?.order ?? 0) + 1;
+  }
+
   const exam = await prisma.exam.create({
     data: {
       code,
@@ -121,6 +131,7 @@ export async function createExam(input: ExamInput, createdById: string) {
       description: input.description?.trim() || null,
       lessonId: input.lessonId,
       courseId: input.courseId,
+      order,
       createdById,
       status: "DRAFT",
       versions: {
@@ -141,6 +152,22 @@ export async function updateExam(examId: string, input: ExamInput) {
     return { ok: false as const, error: "Mã đề này đã tồn tại", field: "code" };
   }
 
+  const currentExam = await prisma.exam.findUnique({
+    where: { id: examId },
+    select: { id: true, courseId: true, order: true },
+  });
+  if (!currentExam) return { ok: false as const, error: "Không tìm thấy đề thi" };
+
+  let order = input.courseId ? currentExam.order : 0;
+  if (input.courseId && input.courseId !== currentExam.courseId) {
+    const [lastLesson, lastReview, lastExam] = await Promise.all([
+      prisma.lesson.findFirst({ where: { courseId: input.courseId }, orderBy: { order: "desc" }, select: { order: true } }),
+      prisma.courseReviewSet.findFirst({ where: { courseId: input.courseId }, orderBy: { order: "desc" }, select: { order: true } }),
+      prisma.exam.findFirst({ where: { courseId: input.courseId }, orderBy: { order: "desc" }, select: { order: true } }),
+    ]);
+    order = Math.max(lastLesson?.order ?? 0, lastReview?.order ?? 0, lastExam?.order ?? 0) + 1;
+  }
+
   const updated = await prisma.exam.updateMany({
     where: { id: examId },
     data: {
@@ -149,6 +176,7 @@ export async function updateExam(examId: string, input: ExamInput) {
       description: input.description?.trim() || null,
       lessonId: input.lessonId,
       courseId: input.courseId,
+      order,
     },
   });
   if (updated.count === 0) return { ok: false as const, error: "Không tìm thấy đề thi" };

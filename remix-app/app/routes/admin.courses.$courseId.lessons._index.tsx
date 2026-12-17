@@ -31,6 +31,13 @@ type ReviewRow = {
   subtitle: string;
   _count: { questions: number };
 };
+type CourseExamRow = {
+  id: string;
+  order: number;
+  title: string;
+  description: string | null;
+  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+};
 type MockExamRow = {
   id: string;
   title: string;
@@ -42,10 +49,12 @@ type MockExamRow = {
 };
 type CourseItem =
   | { kind: "lesson"; data: LessonRow }
-  | { kind: "review"; data: ReviewRow };
+  | { kind: "review"; data: ReviewRow }
+  | { kind: "exam"; data: CourseExamRow };
 type DeleteConfirmation =
   | { kind: "mock-exam"; exam: MockExamRow }
   | { kind: "review"; review: ReviewRow }
+  | { kind: "course-exam"; exam: CourseExamRow }
   | null;
 type ModalMode = "create" | "edit" | "delete" | null;
 
@@ -54,7 +63,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const course = await getCourseById(params.courseId!);
   if (!course) throw new Response("Không tìm thấy khóa học", { status: 404 });
   const lessons = await getLessonsForAdmin(course.id);
-  const [reviewSets, mockExams, documents] = await Promise.all([
+  const [reviewSets, mockExams, courseExams, documents] = await Promise.all([
     prisma.courseReviewSet.findMany({
       where: { courseId: course.id },
       include: { _count: { select: { questions: true } } },
@@ -68,6 +77,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         _count: { select: { attempts: true } },
       },
     }),
+    prisma.courseAssessment.findMany({
+      where: { courseId: course.id },
+      orderBy: { order: "asc" },
+      select: { id: true, order: true, title: true, description: true, status: true },
+    }),
     prisma.courseDocument.findMany({
       where: { courseId: course.id },
       orderBy: { createdAt: "desc" },
@@ -79,6 +93,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     course,
     lessons,
     reviewSets,
+    courseExams,
     mockExams: mockExams.map((exam) => ({
       ...exam,
       sectionCount: exam.sections.length,
@@ -118,6 +133,179 @@ export async function action({ request, params }: ActionFunctionArgs) {
       select: { id: true },
     });
     return redirect(`/admin/courses/${courseId}/mock-exams/${mockExam.id}`);
+  }
+
+  if (intent === "create-review") {
+    const title = String(form.get("title") ?? "").trim();
+    const subtitle = String(form.get("subtitle") ?? "").trim();
+    if (!title || !subtitle) {
+      return { error: "Vui lòng nhập tên và mô tả bộ ôn tập." };
+    }
+    if (title.length > 200 || subtitle.length > 1000 || title.includes("\u0000") || subtitle.includes("\u0000")) {
+      return { error: "Tên hoặc mô tả bộ ôn tập không hợp lệ." };
+    }
+
+    const course = await prisma.course.findUnique({ where: { id: courseId }, select: { id: true } });
+    if (!course) throw new Response("Không tìm thấy khóa học", { status: 404 });
+
+    const [lastLesson, lastReview, lastExam] = await Promise.all([
+      prisma.lesson.findFirst({ where: { courseId }, orderBy: { order: "desc" }, select: { order: true } }),
+      prisma.courseReviewSet.findFirst({ where: { courseId }, orderBy: { order: "desc" }, select: { order: true } }),
+      prisma.courseAssessment.findFirst({ where: { courseId }, orderBy: { order: "desc" }, select: { order: true } }),
+    ]);
+    const reviewSet = await prisma.courseReviewSet.create({
+      data: {
+        courseId,
+        title,
+        subtitle,
+        order: Math.max(lastLesson?.order ?? 0, lastReview?.order ?? 0, lastExam?.order ?? 0) + 1,
+      },
+      select: { id: true },
+    });
+    return redirect(`/admin/courses/${courseId}/reviews/${reviewSet.id}`);
+  }
+
+  if (intent === "create-course-exam") {
+    const title = String(form.get("title") ?? "").trim();
+    const description = String(form.get("description") ?? "").trim();
+    const order = Number(String(form.get("order") ?? "").trim());
+    if (!title) return { error: "Vui lòng nhập tên đề kiểm tra.", field: "title" };
+    if (title.length > 200 || description.length > 2000 || title.includes("\u0000") || description.includes("\u0000")) {
+      return { error: "Tên đề hoặc mô tả không hợp lệ." };
+    }
+    if (!Number.isInteger(order) || order < 1) {
+      return { error: "Vị trí phải là số nguyên từ 1 trở lên.", field: "order" };
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      const course = await tx.course.findUnique({ where: { id: courseId }, select: { id: true } });
+      if (!course) throw new Response("Không tìm thấy khóa học", { status: 404 });
+
+      const [lessons, reviewSets, exams] = await Promise.all([
+        tx.lesson.findMany({ where: { courseId }, select: { id: true, order: true } }),
+        tx.courseReviewSet.findMany({ where: { courseId }, select: { id: true, order: true } }),
+        tx.courseAssessment.findMany({ where: { courseId }, select: { id: true, order: true } }),
+      ]);
+      const items = [
+        ...lessons.map((item) => ({ ...item, kind: "lesson" as const })),
+        ...reviewSets.map((item) => ({ ...item, kind: "review" as const })),
+        ...exams.map((item) => ({ ...item, kind: "exam" as const })),
+      ].sort((a, b) => a.order - b.order);
+      if (order > items.length + 1) {
+        return { error: `Vị trí phải từ 1 đến ${items.length + 1}.` };
+      }
+
+      const exam = await tx.courseAssessment.create({
+        data: {
+          title,
+          description: description || null,
+          courseId,
+          createdById: user.id,
+          status: "DRAFT",
+          order,
+        },
+        select: { id: true },
+      });
+
+      items.splice(order - 1, 0, { id: exam.id, order, kind: "exam" });
+      await Promise.all(items.map((item, index) => {
+        const nextOrder = index + 1;
+        if (item.kind === "lesson") return tx.lesson.update({ where: { id: item.id }, data: { order: nextOrder } });
+        if (item.kind === "review") return tx.courseReviewSet.update({ where: { id: item.id }, data: { order: nextOrder } });
+        return tx.courseAssessment.update({ where: { id: item.id }, data: { order: nextOrder } });
+      }));
+
+      return { examId: exam.id };
+    });
+    if ("error" in result) return result;
+    return { success: true };
+  }
+
+  if (intent === "edit-course-exam") {
+    const examId = String(form.get("examId") ?? "");
+    const title = String(form.get("title") ?? "").trim();
+    const description = String(form.get("description") ?? "").trim();
+    const order = Number(String(form.get("order") ?? "").trim());
+    if (!title) return { error: "Vui lòng nhập tên đề kiểm tra.", field: "title" };
+    if (title.length > 200 || description.length > 2000 || title.includes("\u0000") || description.includes("\u0000")) {
+      return { error: "Tên đề hoặc mô tả không hợp lệ." };
+    }
+    if (!Number.isInteger(order) || order < 1) {
+      return { error: "Vị trí phải là số nguyên từ 1 trở lên.", field: "order" };
+    }
+
+    return prisma.$transaction(async (tx) => {
+      const exam = await tx.courseAssessment.findFirst({
+        where: { id: examId, courseId },
+        select: { id: true },
+      });
+      if (!exam) return { error: "Không tìm thấy đề kiểm tra.", examId };
+
+      const [lessons, reviewSets, exams] = await Promise.all([
+        tx.lesson.findMany({ where: { courseId }, select: { id: true, order: true } }),
+        tx.courseReviewSet.findMany({ where: { courseId }, select: { id: true, order: true } }),
+        tx.courseAssessment.findMany({ where: { courseId }, select: { id: true, order: true } }),
+      ]);
+      const items = [
+        ...lessons.map((item) => ({ ...item, kind: "lesson" as const })),
+        ...reviewSets.map((item) => ({ ...item, kind: "review" as const })),
+        ...exams.map((item) => ({ ...item, kind: "exam" as const })),
+      ].sort((a, b) => a.order - b.order);
+      if (order > items.length) {
+        return { error: `Vị trí phải từ 1 đến ${items.length}.`, field: "order" };
+      }
+
+      const currentIndex = items.findIndex((item) => item.kind === "exam" && item.id === exam.id);
+      if (currentIndex < 0) return { error: "Không tìm thấy đề kiểm tra.", examId };
+      const [updatedItem] = items.splice(currentIndex, 1);
+      items.splice(order - 1, 0, updatedItem);
+
+      await tx.courseAssessment.update({
+        where: { id: exam.id },
+        data: { title, description: description || null },
+      });
+      await Promise.all(items.map((item, index) => {
+        const nextOrder = index + 1;
+        if (item.kind === "lesson") return tx.lesson.update({ where: { id: item.id }, data: { order: nextOrder } });
+        if (item.kind === "review") return tx.courseReviewSet.update({ where: { id: item.id }, data: { order: nextOrder } });
+        return tx.courseAssessment.update({ where: { id: item.id }, data: { order: nextOrder } });
+      }));
+      return { success: true };
+    });
+  }
+
+  if (intent === "delete-course-exam") {
+    const examId = String(form.get("examId") ?? "");
+    return prisma.$transaction(async (tx) => {
+      const exam = await tx.courseAssessment.findFirst({
+        where: { id: examId, courseId },
+        select: { id: true },
+      });
+      if (!exam) return { error: "Không tìm thấy đề kiểm tra.", examId };
+      const attemptCount = await tx.courseAssessmentAttempt.count({ where: { assessmentId: exam.id } });
+      if (attemptCount > 0) {
+        return { error: "Đề đã có lượt làm của học viên nên không thể xóa.", examId };
+      }
+      await tx.courseAssessment.delete({ where: { id: exam.id } });
+
+      const [lessons, reviewSets, exams] = await Promise.all([
+        tx.lesson.findMany({ where: { courseId }, select: { id: true, order: true } }),
+        tx.courseReviewSet.findMany({ where: { courseId }, select: { id: true, order: true } }),
+        tx.courseAssessment.findMany({ where: { courseId }, select: { id: true, order: true } }),
+      ]);
+      const items = [
+        ...lessons.map((item) => ({ ...item, kind: "lesson" as const })),
+        ...reviewSets.map((item) => ({ ...item, kind: "review" as const })),
+        ...exams.map((item) => ({ ...item, kind: "exam" as const })),
+      ].sort((a, b) => a.order - b.order);
+      await Promise.all(items.map((item, index) => {
+        const nextOrder = index + 1;
+        if (item.kind === "lesson") return tx.lesson.update({ where: { id: item.id }, data: { order: nextOrder } });
+        if (item.kind === "review") return tx.courseReviewSet.update({ where: { id: item.id }, data: { order: nextOrder } });
+        return tx.courseAssessment.update({ where: { id: item.id }, data: { order: nextOrder } });
+      }));
+      return { success: true, deletedCourseExamId: exam.id };
+    });
   }
 
   if (intent === "edit-mock-exam") {
@@ -187,28 +375,35 @@ export async function action({ request, params }: ActionFunctionArgs) {
     const itemId = String(form.get("itemId"));
     const itemType = String(form.get("itemType"));
     const direction = String(form.get("direction"));
+    if (!["lesson", "review", "exam"].includes(itemType)) return { error: "Loại mục không hợp lệ." };
     const current = itemType === "review"
       ? await prisma.courseReviewSet.findFirst({ where: { id: itemId, courseId }, select: { id: true, order: true } })
-      : await prisma.lesson.findFirst({ where: { id: itemId, courseId }, select: { id: true, order: true } });
-    if (!current) return { error: "Không tìm thấy bài học" };
+      : itemType === "exam"
+        ? await prisma.courseAssessment.findFirst({ where: { id: itemId, courseId }, select: { id: true, order: true } })
+        : await prisma.lesson.findFirst({ where: { id: itemId, courseId }, select: { id: true, order: true } });
+    if (!current) return { error: "Không tìm thấy mục trong khóa học." };
 
-    const [lessons, reviewSets] = await Promise.all([
+    const [lessons, reviewSets, exams] = await Promise.all([
       prisma.lesson.findMany({ where: { courseId }, select: { id: true, order: true } }),
       prisma.courseReviewSet.findMany({ where: { courseId }, select: { id: true, order: true } }),
+      prisma.courseAssessment.findMany({ where: { courseId }, select: { id: true, order: true } }),
     ]);
     const items = [
       ...lessons.map((item) => ({ ...item, itemType: "lesson" as const })),
       ...reviewSets.map((item) => ({ ...item, itemType: "review" as const })),
+      ...exams.map((item) => ({ ...item, itemType: "exam" as const })),
     ].sort((a, b) => a.order - b.order);
     const currentIndex = items.findIndex((item) => item.itemType === itemType && item.id === itemId);
     const neighbour = items[currentIndex + (direction === "up" ? -1 : 1)];
     if (!neighbour) return { success: true };
 
     // Đánh lại toàn bộ thứ tự sau khi đổi vị trí để lesson và review không trùng số.
-    const updateOrder = (type: "lesson" | "review", id: string, order: number) =>
+    const updateOrder = (type: "lesson" | "review" | "exam", id: string, order: number) =>
       type === "review"
         ? prisma.courseReviewSet.update({ where: { id }, data: { order } })
-        : prisma.lesson.update({ where: { id }, data: { order } });
+        : type === "exam"
+          ? prisma.courseAssessment.update({ where: { id }, data: { order } })
+          : prisma.lesson.update({ where: { id }, data: { order } });
     const reordered = [...items];
     const neighbourIndex = reordered.findIndex((item) => item.id === neighbour.id && item.itemType === neighbour.itemType);
     [reordered[currentIndex], reordered[neighbourIndex]] = [reordered[neighbourIndex], reordered[currentIndex]];
@@ -219,7 +414,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 
   if (intent === "reorder") {
-    let orderedItems: { id: string; itemType: "lesson" | "review" }[];
+    let orderedItems: { id: string; itemType: "lesson" | "review" | "exam" }[];
     try {
       orderedItems = JSON.parse(String(form.get("items") ?? "[]"));
     } catch {
@@ -227,16 +422,18 @@ export async function action({ request, params }: ActionFunctionArgs) {
     }
 
     if (!Array.isArray(orderedItems) || orderedItems.some((item) =>
-      !item || typeof item.id !== "string" || !["lesson", "review"].includes(item.itemType)
+      !item || typeof item.id !== "string" || !["lesson", "review", "exam"].includes(item.itemType)
     )) return { error: "Thứ tự không hợp lệ" };
 
     const existingIds = new Set<string>();
-    const [lessons, reviewSets] = await Promise.all([
+    const [lessons, reviewSets, exams] = await Promise.all([
       prisma.lesson.findMany({ where: { courseId }, select: { id: true } }),
       prisma.courseReviewSet.findMany({ where: { courseId }, select: { id: true } }),
+      prisma.courseAssessment.findMany({ where: { courseId }, select: { id: true } }),
     ]);
     lessons.forEach((item) => existingIds.add(`lesson:${item.id}`));
     reviewSets.forEach((item) => existingIds.add(`review:${item.id}`));
+    exams.forEach((item) => existingIds.add(`exam:${item.id}`));
 
     const submittedKeys = orderedItems.map((item) => `${item.itemType}:${item.id}`);
     if (submittedKeys.length !== existingIds.size || new Set(submittedKeys).size !== submittedKeys.length
@@ -244,10 +441,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
       return { error: "Danh sách sắp xếp không hợp lệ" };
     }
 
-    const updateOrder = (type: "lesson" | "review", id: string, order: number) =>
+    const updateOrder = (type: "lesson" | "review" | "exam", id: string, order: number) =>
       type === "review"
         ? prisma.courseReviewSet.update({ where: { id }, data: { order } })
-        : prisma.lesson.update({ where: { id }, data: { order } });
+        : type === "exam"
+          ? prisma.courseAssessment.update({ where: { id }, data: { order } })
+          : prisma.lesson.update({ where: { id }, data: { order } });
     await prisma.$transaction(orderedItems.map((item, index) => updateOrder(item.itemType, item.id, index + 1)));
     return { success: true };
   }
@@ -341,7 +540,7 @@ function MockExamModal({
   exam,
   onClose,
 }: {
-  course: { id: string; code: string; title: string };
+  course: { id: string; title: string };
   exam?: MockExamRow | null;
   onClose: () => void;
 }) {
@@ -408,15 +607,212 @@ function MockExamModal({
   );
 }
 
+function ReviewModal({
+  course,
+  onClose,
+}: {
+  course: { id: string; code: string; title: string };
+  onClose: () => void;
+}) {
+  const fetcher = useFetcher<{ error?: string }>();
+  const isLoading = fetcher.state !== "idle";
+
+  return (
+    <Overlay onClose={onClose} closeOnEscape>
+      <fetcher.Form method="post" noValidate className="space-y-4">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-bold">Tạo bộ ôn tập</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{course.title}</p>
+          </div>
+          <button type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground" aria-label="Đóng">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        {fetcher.data?.error && (
+          <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+            {fetcher.data.error}
+          </div>
+        )}
+        <input type="hidden" name="intent" value="create-review" />
+        <div className="space-y-2">
+          <Label htmlFor="review-title">Tên bộ ôn tập <span className="text-destructive">*</span></Label>
+          <Input id="review-title" name="title" autoFocus maxLength={200} required placeholder="Ôn tập bài 1–5" />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="review-subtitle">Mô tả <span className="text-destructive">*</span></Label>
+          <Textarea id="review-subtitle" name="subtitle" rows={3} maxLength={1000} required placeholder="Nội dung cần ôn tập" />
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Sau khi tạo, bạn sẽ được chuyển đến trang quản lý để thêm câu hỏi.
+        </p>
+        <div className="flex justify-end gap-2 pt-2">
+          <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>Hủy</Button>
+          <Button type="submit" disabled={isLoading}>
+            {isLoading && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
+            {isLoading ? "Đang tạo..." : "Tạo bộ ôn tập"}
+          </Button>
+        </div>
+      </fetcher.Form>
+    </Overlay>
+  );
+}
+
+function CourseExamModal({
+  course,
+  nextOrder,
+  exam,
+  onClose,
+}: {
+  course: { id: string; code: string; title: string };
+  nextOrder: number;
+  exam?: CourseExamRow;
+  onClose: () => void;
+}) {
+  const fetcher = useFetcher<{ error?: string; field?: string; success?: boolean }>();
+  const isLoading = fetcher.state !== "idle";
+  const isEdit = Boolean(exam);
+  const maxOrder = isEdit ? nextOrder - 1 : nextOrder;
+
+  useEffect(() => {
+    if (fetcher.state === "idle" && fetcher.data?.success) onClose();
+  }, [fetcher.state, fetcher.data, onClose]);
+
+  return (
+    <Overlay onClose={onClose} closeOnEscape>
+      <fetcher.Form method="post" noValidate className="space-y-4">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-bold">{isEdit ? "Sửa thông tin đề kiểm tra" : "Tạo đề kiểm tra"}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{course.title}</p>
+          </div>
+          <button type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground" aria-label="Đóng">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        {fetcher.data?.error && (
+          <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+            {fetcher.data.error}
+          </div>
+        )}
+        <input type="hidden" name="intent" value={isEdit ? "edit-course-exam" : "create-course-exam"} />
+        {exam && <input type="hidden" name="examId" value={exam.id} />}
+        <div className="space-y-2">
+          <Label htmlFor="course-exam-title">Tên đề kiểm tra <span className="text-destructive">*</span></Label>
+          <Input
+            id="course-exam-title"
+            name="title"
+            autoFocus
+            maxLength={200}
+            required
+            defaultValue={exam?.title ?? ""}
+            aria-invalid={fetcher.data?.field === "title" || undefined}
+            placeholder="Kiểm tra giữa kỳ"
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="course-exam-description">Mô tả</Label>
+          <Textarea
+            id="course-exam-description"
+            name="description"
+            rows={3}
+            maxLength={2000}
+            defaultValue={exam?.description ?? ""}
+            placeholder="Mô tả nội dung đề kiểm tra"
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="course-exam-order">Vị trí trong danh sách <span className="text-destructive">*</span></Label>
+          <Input
+            id="course-exam-order"
+            name="order"
+            type="number"
+            min={1}
+            max={maxOrder}
+            step={1}
+            defaultValue={exam?.order ?? nextOrder}
+            required
+            aria-invalid={fetcher.data?.field === "order" || undefined}
+          />
+          <p className="text-xs text-muted-foreground">
+            Chọn vị trí từ 1 đến {maxOrder}{isEdit ? "." : "; mặc định là cuối danh sách."}
+          </p>
+        </div>
+        <div className="flex justify-end gap-2 pt-2">
+          <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>Hủy</Button>
+          <Button type="submit" disabled={isLoading}>
+            {isLoading && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
+            {isLoading ? (isEdit ? "Đang lưu..." : "Đang tạo...") : (isEdit ? "Lưu thay đổi" : "Tạo đề kiểm tra")}
+          </Button>
+        </div>
+      </fetcher.Form>
+    </Overlay>
+  );
+}
+
+type AddItemType = "lesson" | "review" | "official-exam";
+
+function AddItemModal({
+  onClose,
+  onSelect,
+}: {
+  onClose: () => void;
+  onSelect: (type: AddItemType) => void;
+}) {
+  const options: { type: AddItemType; title: string; description: string; icon: typeof BookOpen }[] = [
+    { type: "lesson", title: "Bài học", description: "Thêm một bài học vào khóa học.", icon: BookOpen },
+    { type: "review", title: "Ôn tập", description: "Tạo bộ câu hỏi ôn tập cho học viên.", icon: ClipboardCheck },
+    { type: "official-exam", title: "Đề kiểm tra", description: "Soạn đề kiểm tra riêng, tách biệt với bài thi thử.", icon: ClipboardCheck },
+  ];
+
+  return (
+    <Overlay onClose={onClose} closeOnEscape className="max-w-lg">
+      <section role="dialog" aria-modal="true" aria-labelledby="add-course-item-title" className="space-y-4">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 id="add-course-item-title" className="text-lg font-bold">Thêm mục vào khóa học</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Chọn loại nội dung muốn tạo.</p>
+          </div>
+          <button type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground" aria-label="Đóng">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="space-y-2">
+          {options.map(({ type, title, description, icon: Icon }) => (
+            <Button
+              key={type}
+              type="button"
+              variant="outline"
+              onClick={() => onSelect(type)}
+              className="h-auto w-full justify-start gap-3 whitespace-normal py-3 text-left"
+            >
+              <Icon className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+              <span className="min-w-0">
+                <span className="block font-semibold">{title}</span>
+                <span className="mt-0.5 block text-sm font-normal text-muted-foreground">{description}</span>
+              </span>
+            </Button>
+          ))}
+        </div>
+      </section>
+    </Overlay>
+  );
+}
+
 export default function AdminCourseLessons() {
-  const { user, course, lessons, reviewSets, mockExams, documents } = useLoaderData<typeof loader>();
+  const { user, course, lessons, reviewSets, courseExams, mockExams, documents } = useLoaderData<typeof loader>();
   const moveFetcher = useFetcher();
   const reviewDeleteFetcher = useFetcher<{ error?: string; success?: boolean; deletedReviewId?: string; reviewId?: string }>();
   const [modalMode, setModalMode] = useState<ModalMode>(null);
+  const [showAddItemModal, setShowAddItemModal] = useState(false);
   const [showMockExamModal, setShowMockExamModal] = useState(false);
+  const [showReviewModal, setShowReviewModal] = useState(false);
+  const [showCourseExamModal, setShowCourseExamModal] = useState(false);
   const [showDocumentsModal, setShowDocumentsModal] = useState(false);
   const [editingMockExam, setEditingMockExam] = useState<MockExamRow | null>(null);
   const mockExamDeleteFetcher = useFetcher<{ error?: string; success?: boolean; deletedMockExamId?: string; mockExamId?: string }>();
+  const courseExamDeleteFetcher = useFetcher<{ error?: string; success?: boolean; deletedCourseExamId?: string; examId?: string }>();
+  const [editingCourseExam, setEditingCourseExam] = useState<CourseExamRow | null>(null);
   const [deleteConfirmation, setDeleteConfirmation] = useState<DeleteConfirmation>(null);
   const [selected, setSelected] = useState<LessonRow | null>(null);
   const [draggingKey, setDraggingKey] = useState<string | null>(null);
@@ -438,20 +834,43 @@ export default function AdminCourseLessons() {
     ) {
       setDeleteConfirmation(null);
     }
+    if (
+      deleteConfirmation?.kind === "course-exam"
+      && courseExamDeleteFetcher.state === "idle"
+      && courseExamDeleteFetcher.data?.success === true
+      && courseExamDeleteFetcher.data?.deletedCourseExamId === deleteConfirmation.exam.id
+    ) {
+      setDeleteConfirmation(null);
+    }
   }, [
     deleteConfirmation,
     mockExamDeleteFetcher.data,
     mockExamDeleteFetcher.state,
     reviewDeleteFetcher.data,
     reviewDeleteFetcher.state,
+    courseExamDeleteFetcher.data,
+    courseExamDeleteFetcher.state,
   ]);
 
   const open = (mode: ModalMode, l: LessonRow | null = null) => { setSelected(l); setModalMode(mode); };
   const close = useCallback(() => { setModalMode(null); setSelected(null); }, []);
-  const nextOrder = lessons.length > 0 ? Math.max(...lessons.map((l) => l.order)) + 1 : 1;
+  const selectAddItem = (type: AddItemType) => {
+    setShowAddItemModal(false);
+    if (type === "lesson") open("create");
+    if (type === "review") setShowReviewModal(true);
+    if (type === "official-exam") setShowCourseExamModal(true);
+  };
+  const nextOrder = Math.max(
+    0,
+    ...lessons.map((lesson) => lesson.order),
+    ...reviewSets.map((review) => review.order),
+    ...courseExams.map((exam) => exam.order),
+  ) + 1;
+  const nextItemPosition = lessons.length + reviewSets.length + courseExams.length + 1;
   const items: CourseItem[] = [
     ...lessons.map((data) => ({ kind: "lesson" as const, data })),
     ...reviewSets.map((data) => ({ kind: "review" as const, data })),
+    ...courseExams.map((data) => ({ kind: "exam" as const, data })),
   ].sort((a, b) => a.data.order - b.data.order);
   const lessonNumbers = new Map(lessons.map((lesson, index) => [lesson.id, index + 1]));
 
@@ -482,31 +901,28 @@ export default function AdminCourseLessons() {
             </Button>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h1 className="text-2xl font-bold tracking-tight">Bài học</h1>
+                <h1 className="text-2xl font-bold tracking-tight">Nội dung khóa học</h1>
                 <p className="text-muted-foreground text-sm mt-1">{course.title}</p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" className="hover:border-primary hover:bg-primary hover:text-primary-foreground" onClick={() => setShowMockExamModal(true)}>
-                  <FileCheck2 className="h-4 w-4 mr-1.5" />Tạo bài thi thử
-                </Button>
                 <Button variant="outline" className="hover:border-primary hover:bg-primary hover:text-primary-foreground" onClick={() => setShowDocumentsModal(true)}>
                   <FolderOpen className="h-4 w-4 mr-1.5" />Quản lý tài liệu
-                </Button>
-                <Button variant="outline" className="hover:border-primary hover:bg-primary hover:text-primary-foreground" onClick={() => open("create")}>
-                  <Plus className="h-4 w-4 mr-1.5" />Thêm bài học
                 </Button>
               </div>
             </div>
           </div>
 
           <Card>
-            <CardHeader className="pb-3">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pb-3">
               <CardTitle className="text-base">Bài thi thử</CardTitle>
+              <Button variant="outline" className="shrink-0 hover:border-primary hover:bg-primary hover:text-primary-foreground" onClick={() => setShowMockExamModal(true)}>
+                <FileCheck2 className="h-4 w-4 mr-1.5" />Tạo bài thi thử
+              </Button>
             </CardHeader>
             <CardContent className="p-0">
               {mockExams.length === 0 ? (
                 <p className="px-6 pb-5 text-sm text-muted-foreground">
-                  Chưa có bài thi thử. Tạo bài thi bằng nút phía trên; đề thi thử được quản lý riêng, không nằm trong danh sách bài học.
+                  Chưa có bài thi thử. Tạo đề tại đây; bài thi thử được quản lý riêng, tách biệt với nội dung khóa học.
                 </p>
               ) : (
                 <Table>
@@ -561,24 +977,27 @@ export default function AdminCourseLessons() {
           </Card>
 
           {items.length === 0 ? (
-            <EmptyState icon={<BookOpen className="h-10 w-10" />} title="Chưa có bài học"
-              message="Thêm bài học đầu tiên cho khóa học này."
-              action={<Button onClick={() => open("create")}><Plus className="h-4 w-4 mr-1.5" />Thêm bài học</Button>} />
+            <EmptyState icon={<BookOpen className="h-10 w-10" />} title="Chưa có nội dung"
+              message="Thêm mục đầu tiên vào khóa học này."
+              action={<Button onClick={() => setShowAddItemModal(true)}><Plus className="h-4 w-4 mr-1.5" />Thêm mục</Button>} />
           ) : (
             <Card>
-              <CardHeader className="pb-3">
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pb-3">
                 <CardTitle className="text-base">
-                  Danh sách bài học <span className="text-sm font-normal text-muted-foreground">({items.length})</span>
+                  Danh sách nội dung <span className="text-sm font-normal text-muted-foreground">({items.length})</span>
                 </CardTitle>
+                <Button variant="outline" className="shrink-0 hover:border-primary hover:bg-primary hover:text-primary-foreground" onClick={() => setShowAddItemModal(true)}>
+                  <Plus className="h-4 w-4 mr-1.5" />Thêm mục
+                </Button>
               </CardHeader>
               <CardContent className="p-0">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="w-20">Thứ tự</TableHead>
-                      <TableHead>Tên bài học</TableHead>
-                      <TableHead>Từ vựng</TableHead>
-                      <TableHead>Dạng bài học</TableHead>
+                      <TableHead className="w-20">Vị trí</TableHead>
+                      <TableHead>Tên mục</TableHead>
+                      <TableHead>Thông tin</TableHead>
+                      <TableHead>Loại nội dung</TableHead>
                       <TableHead className="text-right">Thao tác</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -602,19 +1021,34 @@ export default function AdminCourseLessons() {
                         <TableCell>
                           <div className="flex items-start gap-2">
                             {item.kind === "review" && <ClipboardCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />}
+                            {item.kind === "exam" && <FileCheck2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />}
                             <div>
                               <p className="font-medium">
-                                {item.kind === "review" ? `Ôn tập: ${item.data.title}` : `Bài ${lessonNumbers.get(item.data.id)}: ${item.data.title}`}
+                                {item.kind === "review"
+                                  ? `Ôn tập: ${item.data.title}`
+                                  : item.kind === "exam"
+                                    ? `Đề kiểm tra: ${item.data.title}`
+                                    : `Bài ${lessonNumbers.get(item.data.id)}: ${item.data.title}`}
                               </p>
-                              <p className="text-sm text-muted-foreground font-mono">{item.data.subtitle}</p>
+                              {item.kind === "exam"
+                                ? item.data.description && <p className="text-sm text-muted-foreground">{item.data.description}</p>
+                                : <p className="text-sm text-muted-foreground">{item.data.subtitle}</p>}
                             </div>
                           </div>
                         </TableCell>
                         <TableCell className="text-sm text-muted-foreground tabular-nums">
-                          {item.kind === "review" ? `${item.data._count.questions} câu` : `${item.data._count.content} từ`}
+                          {item.kind === "review"
+                            ? `${item.data._count.questions} câu`
+                            : item.kind === "lesson"
+                              ? `${item.data._count.content} từ`
+                              : "—"}
                         </TableCell>
                         <TableCell className="text-sm text-muted-foreground tabular-nums">
-                          {item.kind === "review" ? "Bộ ôn tập" : `${item.data._count.learningBlocks} phần`}
+                          {item.kind === "review"
+                            ? "Bộ ôn tập"
+                            : item.kind === "exam"
+                              ? item.data.status === "PUBLISHED" ? "Đã phát hành" : item.data.status === "ARCHIVED" ? "Đã lưu trữ" : "Bản nháp"
+                              : `${item.data._count.learningBlocks} phần`}
                         </TableCell>
                         <TableCell className="text-right">
                           {item.kind === "lesson" ? (
@@ -632,7 +1066,7 @@ export default function AdminCourseLessons() {
                                 <Trash2 className="h-4 w-4" />
                               </Button>
                             </div>
-                          ) : (
+                          ) : item.kind === "review" ? (
                             <div className="flex justify-end gap-1">
                               <Button asChild variant="outline" size="sm">
                                 <Link to={`/admin/courses/${course.id}/reviews/${item.data.id}`}>
@@ -648,6 +1082,31 @@ export default function AdminCourseLessons() {
                                 title="Xóa bộ ôn tập"
                                 className="hover:bg-destructive/10 hover:text-destructive"
                                 onClick={() => setDeleteConfirmation({ kind: "review", review: item.data })}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          ) : (
+                            <div className="flex justify-end gap-1">
+                              <Button asChild variant="outline" size="sm">
+                                <Link to={`/admin/courses/${course.id}/assessments/${item.data.id}`}>
+                                  <Settings2 className="mr-1.5 h-4 w-4" />Soạn nội dung
+                                </Link>
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                title="Sửa thông tin"
+                                onClick={() => setEditingCourseExam({ ...item.data, order: i + 1 })}
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                title="Xóa đề kiểm tra"
+                                className="hover:bg-destructive/10 hover:text-destructive"
+                                onClick={() => setDeleteConfirmation({ kind: "course-exam", exam: item.data })}
                               >
                                 <Trash2 className="h-4 w-4" />
                               </Button>
@@ -670,7 +1129,23 @@ export default function AdminCourseLessons() {
         nextOrder={nextOrder}
         onClose={close}
       />
+      {showAddItemModal && (
+        <AddItemModal onClose={() => setShowAddItemModal(false)} onSelect={selectAddItem} />
+      )}
       {showMockExamModal && <MockExamModal course={course} onClose={() => setShowMockExamModal(false)} />}
+      {showReviewModal && <ReviewModal course={course} onClose={() => setShowReviewModal(false)} />}
+      {showCourseExamModal && (
+        <CourseExamModal course={course} nextOrder={nextItemPosition} onClose={() => setShowCourseExamModal(false)} />
+      )}
+      {editingCourseExam && (
+        <CourseExamModal
+          key={`edit-course-exam-${editingCourseExam.id}`}
+          course={course}
+          nextOrder={nextItemPosition}
+          exam={editingCourseExam}
+          onClose={() => setEditingCourseExam(null)}
+        />
+      )}
       {showDocumentsModal && (
         <CourseDocumentsModal
           course={course}
@@ -689,7 +1164,11 @@ export default function AdminCourseLessons() {
       {deleteConfirmation && (
         <Overlay
           onClose={() => {
-            if (mockExamDeleteFetcher.state === "idle" && reviewDeleteFetcher.state === "idle") {
+            if (
+              mockExamDeleteFetcher.state === "idle"
+              && reviewDeleteFetcher.state === "idle"
+              && courseExamDeleteFetcher.state === "idle"
+            ) {
               setDeleteConfirmation(null);
             }
           }}
@@ -697,17 +1176,28 @@ export default function AdminCourseLessons() {
         >
           {(() => {
             const isMockExam = deleteConfirmation.kind === "mock-exam";
-            const title = isMockExam ? deleteConfirmation.exam.title : deleteConfirmation.review.title;
+            const isCourseExam = deleteConfirmation.kind === "course-exam";
+            const title = isMockExam
+              ? deleteConfirmation.exam.title
+              : isCourseExam
+                ? deleteConfirmation.exam.title
+                : deleteConfirmation.review.title;
             const isDeleting = isMockExam
               ? mockExamDeleteFetcher.state !== "idle"
-              : reviewDeleteFetcher.state !== "idle";
+              : isCourseExam
+                ? courseExamDeleteFetcher.state !== "idle"
+                : reviewDeleteFetcher.state !== "idle";
             const error = isMockExam
               ? mockExamDeleteFetcher.data?.mockExamId === deleteConfirmation.exam.id
                 ? mockExamDeleteFetcher.data.error
                 : undefined
-              : reviewDeleteFetcher.data?.reviewId === deleteConfirmation.review.id
-                ? reviewDeleteFetcher.data.error
-                : undefined;
+              : isCourseExam
+                ? courseExamDeleteFetcher.data?.examId === deleteConfirmation.exam.id
+                  ? courseExamDeleteFetcher.data.error
+                  : undefined
+                : reviewDeleteFetcher.data?.reviewId === deleteConfirmation.review.id
+                  ? reviewDeleteFetcher.data.error
+                  : undefined;
 
             return (
               <section role="alertdialog" aria-modal="true" aria-labelledby="delete-course-item-title" className="space-y-5">
@@ -717,7 +1207,7 @@ export default function AdminCourseLessons() {
                   </div>
                   <div className="flex-1">
                     <h2 id="delete-course-item-title" className="text-lg font-semibold">
-                      {isMockExam ? "Xóa bài thi thử?" : "Xóa bộ ôn tập?"}
+                      {isMockExam ? "Xóa bài thi thử?" : isCourseExam ? "Xóa đề kiểm tra?" : "Xóa bộ ôn tập?"}
                     </h2>
                     <p className="mt-1 text-sm text-muted-foreground">
                       Bạn đang xóa <span className="font-medium text-foreground">“{title}”</span>.
@@ -738,7 +1228,9 @@ export default function AdminCourseLessons() {
                   <p className="text-sm text-destructive">
                     {isMockExam
                       ? `Toàn bộ phần thi, câu hỏi và ${deleteConfirmation.exam._count.attempts} lượt làm của học viên sẽ bị xóa.`
-                      : `Toàn bộ ${deleteConfirmation.review._count.questions} câu hỏi và lịch sử ôn tập của học viên sẽ bị xóa.`}
+                      : isCourseExam
+                        ? "Toàn bộ phần và câu hỏi được soạn riêng trong đề này sẽ bị xóa."
+                        : `Toàn bộ ${deleteConfirmation.review._count.questions} câu hỏi và lịch sử ôn tập của học viên sẽ bị xóa.`}
                   </p>
                   <p className="mt-2 text-xs font-medium text-destructive">Thao tác này không thể hoàn tác.</p>
                 </div>
@@ -768,6 +1260,11 @@ export default function AdminCourseLessons() {
                           { intent: "delete-mock-exam", mockExamId: deleteConfirmation.exam.id },
                           { method: "post" },
                         );
+                      } else if (deleteConfirmation.kind === "course-exam") {
+                        courseExamDeleteFetcher.submit(
+                          { intent: "delete-course-exam", examId: deleteConfirmation.exam.id },
+                          { method: "post" },
+                        );
                       } else {
                         reviewDeleteFetcher.submit(
                           { intent: "delete-review", reviewId: deleteConfirmation.review.id },
@@ -777,7 +1274,7 @@ export default function AdminCourseLessons() {
                     }}
                   >
                     {isDeleting && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-                    {isDeleting ? "Đang xóa..." : isMockExam ? "Xóa bài thi thử" : "Xóa bộ ôn tập"}
+                    {isDeleting ? "Đang xóa..." : isMockExam ? "Xóa bài thi thử" : isCourseExam ? "Xóa đề kiểm tra" : "Xóa bộ ôn tập"}
                   </Button>
                 </div>
               </section>

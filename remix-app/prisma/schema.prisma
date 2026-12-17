@@ -30,8 +30,10 @@ model User {
   blockProgresses                    BlockProgress[]
   examAttempts                       ExamAttempt[]
   mockExamAttempts                   MockExamAttempt[]
+  courseAssessmentAttempts            CourseAssessmentAttempt[]
   authoredMockExams                  MockExam[]                   @relation("MockExamAuthor")
   authoredExams                      Exam[]                       @relation("ExamAuthor")
+  authoredCourseAssessments           CourseAssessment[]           @relation("CourseAssessmentAuthor")
   authoredQuestions                  Question[]                   @relation("QuestionAuthor")
   taughtClasses                      Class[]                      @relation("ClassTeacher")
   classFinalResults                  ClassFinalResult[]
@@ -117,6 +119,7 @@ model Course {
   classes         Class[]
   studySessions   CourseStudySession[]
   exams           Exam[]
+  assessments     CourseAssessment[]
   mockExams       MockExam[]
   examAccessRules ExamAccessRule[]
   reviewSets      CourseReviewSet[]
@@ -1232,15 +1235,37 @@ enum ExamStatus {
   ARCHIVED
 }
 
-/// Dạng câu hỏi. Thêm dạng mới = thêm giá trị ở đây + entry trong
-/// QUESTION_TYPE_META + grader + renderer. Không cần đổi cấu trúc bảng:
-/// FILL_BLANK / ORDERING / MATCHING / SPEAKING / WRITING đều biểu diễn được
-/// bằng QuestionOption[] cộng Question.payload.
+/// Dạng câu hỏi dùng trong module Bài thi và Kho câu hỏi.
 enum QuestionType {
   SINGLE_CHOICE
   MULTIPLE_CHOICE
   TRUE_FALSE
   LISTENING
+}
+
+enum CourseAssessmentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum CourseAssessmentAttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  GRADED
+}
+
+/// Dạng câu hỏi của bộ soạn đề kiểm tra độc lập.
+enum CourseAssessmentQuestionType {
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  LISTENING
+  ORDERING
+  TRANSLATION_ZH_VI
+  TRANSLATION_VI_ZH
+  PINYIN_FILL
+  ESSAY
 }
 
 enum AttemptStatus {
@@ -1269,6 +1294,7 @@ model Exam {
   /// Gắn tùy chọn: có lessonId thì tab "Bài thi" của bài đó chạy đề này
   lessonId    String?
   courseId    String?
+  order       Int        @default(0)
   createdById String?
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
@@ -1282,6 +1308,89 @@ model Exam {
   @@index([status])
   @@index([lessonId])
   @@index([courseId])
+  @@index([courseId, order])
+}
+
+/// Đề kiểm tra thuộc nội dung khóa học, tách khỏi Exam và Kho câu hỏi.
+model CourseAssessment {
+  id          String                  @id @default(cuid())
+  courseId    String
+  createdById String?
+  title       String
+  description String?
+  status      CourseAssessmentStatus  @default(DRAFT)
+  order       Int                     @default(0)
+  settings    Json                    @default("{}")
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+
+  course    Course                      @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  createdBy User?                       @relation("CourseAssessmentAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  sections  CourseAssessmentSection[]
+  attempts  CourseAssessmentAttempt[]
+
+  @@index([courseId, order])
+}
+
+model CourseAssessmentSection {
+  id           String  @id @default(cuid())
+  assessmentId String
+  title        String
+  description  String?
+  stimulus     String?
+  order        Int     @default(0)
+
+  assessment CourseAssessment           @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  questions  CourseAssessmentQuestion[]
+
+  @@index([assessmentId, order])
+}
+
+model CourseAssessmentQuestion {
+  id          String                       @id @default(cuid())
+  sectionId   String
+  type        CourseAssessmentQuestionType
+  prompt      String
+  payload     Json                         @default("{}")
+  explanation String?
+  order       Int                          @default(0)
+  points      Float                        @default(1)
+  required    Boolean                      @default(true)
+  settings    Json                         @default("{}")
+
+  section CourseAssessmentSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  @@index([sectionId, order])
+}
+
+model CourseAssessmentAttempt {
+  id                 String                        @id @default(cuid())
+  assessmentId       String
+  userId             String
+  attemptNumber      Int                           @default(1)
+  status             CourseAssessmentAttemptStatus @default(IN_PROGRESS)
+  startedAt          DateTime                      @default(now())
+  expiresAt          DateTime?
+  submittedAt        DateTime?
+  questionSnapshot   Json
+  answers            Json                          @default("{}")
+  totalPoints        Float?
+  earnedPoints       Float?
+  percentage         Float?
+  passed             Boolean?
+  pendingManualCount Int                           @default(0)
+  passScore          Int                           @default(50)
+  showScore          Boolean                       @default(true)
+  showAnswers        Boolean                       @default(true)
+  showExplanations   Boolean                       @default(true)
+  autoSubmitOnExpire Boolean                       @default(true)
+
+  assessment CourseAssessment @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([assessmentId, userId, attemptNumber])
+  @@index([userId, status])
+  @@index([assessmentId, userId])
 }
 
 /// Một bản của đề. Publish = đóng băng. Sửa đề đã publish → tạo version mới.

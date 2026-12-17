@@ -214,6 +214,8 @@ export interface AttemptGrade {
   earnedPoints: number;
   percentage: number;
   passed: boolean;
+  /** Số câu đã trả lời nhưng đang chờ giáo viên chấm. */
+  pendingManualCount: number;
   breakdown: SectionBreakdown[];
   /** Điểm từng câu để ghi lại vào ExamAnswer */
   perQuestion: Map<string, QuestionGrade>;
@@ -239,13 +241,15 @@ export function gradeAttempt(
 
   let totalPoints = 0;
   let earnedPoints = 0;
+  let pendingManualCount = 0;
 
   for (const item of items) {
     const grade = gradeQuestion(item.snapshot, answers.get(item.id), item.points, item.settings);
     perQuestion.set(item.id, grade);
 
     totalPoints += item.points;
-    earnedPoints += grade.pointsAwarded;
+    earnedPoints += grade.pointsAwarded ?? 0;
+    if (grade.isCorrect === null) pendingManualCount += 1;
 
     let section = bySection.get(item.sectionId);
     if (!section) {
@@ -260,7 +264,7 @@ export function gradeAttempt(
       bySection.set(item.sectionId, section);
     }
     section.totalPoints += item.points;
-    section.earnedPoints += grade.pointsAwarded;
+    section.earnedPoints += grade.pointsAwarded ?? 0;
     section.total += 1;
     if (grade.isCorrect === true) section.correct += 1;
   }
@@ -275,7 +279,8 @@ export function gradeAttempt(
     totalPoints: round2(totalPoints),
     earnedPoints: round2(earnedPoints),
     percentage: round2(percentage),
-    passed: percentage >= examSettings.general.passScore,
+    passed: pendingManualCount === 0 && percentage >= examSettings.general.passScore,
+    pendingManualCount,
     breakdown: [...bySection.values()].map((s) => ({
       ...s,
       totalPoints: round2(s.totalPoints),

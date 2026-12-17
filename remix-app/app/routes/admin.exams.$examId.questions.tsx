@@ -1,9 +1,8 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
-import { requireRole } from "~/lib/session.server";
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { prisma } from "~/lib/prisma.server";
-import { ExamTabPlaceholder } from "~/components/admin/exam/tab-placeholder";
-import { ListChecks } from "lucide-react";
+import { requireRole } from "~/lib/session.server";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   await requireRole(request, ["admin"]);
@@ -15,13 +14,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return { examId: exam.id };
 }
 
-export default function ExamQuestionsTab() {
+export default function ExamQuestionsPlaceholder() {
   useLoaderData<typeof loader>();
   return (
-    <ExamTabPlaceholder
-      icon={<ListChecks className="h-10 w-10" />}
-      title="Câu hỏi trong đề"
-      message="Gắn câu hỏi từ kho vào từng phần, đặt điểm và thứ tự. Đang hoàn thiện."
-    />
+    <Card>
+      <CardHeader><CardTitle className="text-base">Câu hỏi trong đề</CardTitle></CardHeader>
+      <CardContent className="text-sm text-muted-foreground">
+        Trang này thuộc module Bài thi. Đề kiểm tra trong khóa học có bộ soạn câu hỏi riêng, không dùng Kho câu hỏi.
+      </CardContent>
+    </Card>
   );
 }

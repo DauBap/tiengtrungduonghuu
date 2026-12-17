@@ -1,13 +1,11 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
-import { requireRole } from "~/lib/session.server";
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { prisma } from "~/lib/prisma.server";
-import { ExamTabPlaceholder } from "~/components/admin/exam/tab-placeholder";
-import { Layers } from "lucide-react";
+import { requireRole } from "~/lib/session.server";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   await requireRole(request, ["admin"]);
-  // Id đến từ URL nên vẫn phải kiểm đề có thật, không tin params
   const exam = await prisma.exam.findUnique({
     where: { id: params.examId! },
     select: { id: true },
@@ -16,13 +14,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return { examId: exam.id };
 }
 
-export default function ExamStructureTab() {
+export default function ExamStructurePlaceholder() {
   useLoaderData<typeof loader>();
   return (
-    <ExamTabPlaceholder
-      icon={<Layers className="h-10 w-10" />}
-      title="Cấu trúc đề"
-      message="Chia đề thành các phần (Nghe, Đọc, Viết…) với tên và thứ tự do bạn đặt. Đang hoàn thiện."
-    />
+    <Card>
+      <CardHeader><CardTitle className="text-base">Cấu trúc đề</CardTitle></CardHeader>
+      <CardContent className="text-sm text-muted-foreground">
+        Trang này thuộc module Bài thi. Đề kiểm tra trong khóa học được soạn riêng từ nội dung khóa học.
+      </CardContent>
+    </Card>
   );
 }

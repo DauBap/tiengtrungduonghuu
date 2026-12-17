@@ -101,13 +101,13 @@ type LessonSettingsTab =
 const LESSON_SETTINGS_TABS = [
   { id: "vocabulary", label: "Từ vựng", icon: BookOpen },
   { id: "flashcard", label: "Flashcard", icon: Layers },
-  { id: "listening", label: "Nghe câu", icon: Headphones },
   { id: "lesson", label: "Bài khóa", icon: BookOpen },
-  { id: "phonetics", label: "Ngữ âm", icon: AudioLines },
+  { id: "listening", label: "Nghe câu", icon: Headphones },
   { id: "grammar", label: "Ngữ pháp", icon: GraduationCap },
   { id: "translation", label: "Luyện dịch", icon: Languages },
   { id: "workbook", label: "Sách bài tập", icon: BookMarked },
   { id: "review", label: "Ôn từ vựng", icon: ClipboardCheck },
+  { id: "phonetics", label: "Ngữ âm", icon: AudioLines },
 ] as const;
 
 export async function loader({ request, params }: LoaderFunctionArgs) {

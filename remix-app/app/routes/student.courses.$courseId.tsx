@@ -26,6 +26,7 @@ import {
   type LessonActivityProgress,
 } from "~/lib/lesson-progress-summary";
 import { parseGrammarQuestionType } from "~/lib/grammar";
+import { readCourseAssessmentRunSettings } from "~/lib/course-assessment";
 import { prisma } from "~/lib/prisma.server";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
@@ -39,9 +40,35 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!course) throw new Response("Không tìm thấy", { status: 404 });
   if (!enrolled) throw new Response("Không có quyền truy cập", { status: 403 });
 
-  const [lessons, reviewSets, tabProgressRows, grammarAttempts, grammarQuestionRows, enrollment, courseDocuments] = await Promise.all([
+  const [lessons, reviewSets, courseAssessments, tabProgressRows, grammarAttempts, grammarQuestionRows, enrollment, courseDocuments] = await Promise.all([
     getLessonSummariesByCourse(course.id),
     getCourseReviewSetSummaries(course.id),
+    prisma.courseAssessment.findMany({
+      where: { courseId: course.id, status: "PUBLISHED" },
+      orderBy: { order: "asc" },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        order: true,
+        settings: true,
+        sections: { select: { questions: { select: { id: true } } } },
+        attempts: {
+          where: { userId: user.id },
+          orderBy: { attemptNumber: "desc" },
+          take: 1,
+          select: {
+            id: true,
+            attemptNumber: true,
+            status: true,
+            percentage: true,
+            passed: true,
+            pendingManualCount: true,
+            showScore: true,
+          },
+        },
+      },
+    }),
     prisma.lessonTabProgress.findMany({
       where: { userId: user.id, lesson: { courseId: course.id } },
       include: {
@@ -145,6 +172,21 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       labels,
     };
   });
+  const courseAssessmentsWithSummary = courseAssessments.map((assessment) => ({
+    id: assessment.id,
+    title: assessment.title,
+    description: assessment.description,
+    order: assessment.order,
+    questionCount: assessment.sections.reduce((total, section) => total + section.questions.length, 0),
+    durationMinutes: readCourseAssessmentRunSettings(assessment.settings).durationMinutes,
+    latestAttempt: assessment.attempts[0]
+      ? {
+          ...assessment.attempts[0],
+          percentage: assessment.attempts[0].showScore ? assessment.attempts[0].percentage : null,
+          passed: assessment.attempts[0].showScore ? assessment.attempts[0].passed : null,
+        }
+      : null,
+  }));
   const courseProgress = computeTrackedCourseProgress(lessons.map((lesson) => lesson.id), tabProgressRows);
   const tabProgressByLesson = new Map<string, typeof tabProgressRows>();
   for (const row of tabProgressRows) {
@@ -243,6 +285,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     course: { ...course, createdAt: course.createdAt.toISOString(), updatedAt: course.updatedAt.toISOString() },
     lessonsWithStatus,
     reviewSets,
+    courseAssessments: courseAssessmentsWithSummary,
     courseProgress,
     mockExams: mockExamsWithLabels,
     isClassCompleted,
@@ -270,6 +313,7 @@ export default function StudentCourseDetail() {
     course,
     lessonsWithStatus,
     reviewSets,
+    courseAssessments,
     courseProgress,
     mockExams,
     isClassCompleted,
@@ -367,6 +411,11 @@ export default function StudentCourseDetail() {
       kind: "review" as const,
       order: set.order,
       item: set,
+    })),
+    ...courseAssessments.map((assessment) => ({
+      kind: "assessment" as const,
+      order: assessment.order,
+      item: assessment,
     })),
   ].sort((a, b) => a.order - b.order);
   const lessonNumbers = new Map(lessonsWithStatus.map((lesson, index) => [lesson.id, index + 1]));
@@ -569,9 +618,47 @@ export default function StudentCourseDetail() {
               </div>
           </div>
           {orderedCourseItems.length === 0
-            ? <EmptyState title="Chưa có bài học" message="Khóa học này chưa có bài học nào." />
+            ? <EmptyState title="Chưa có nội dung" message="Khóa học này chưa có bài học, bộ ôn tập hoặc đề kiểm tra nào được phát hành." />
             : <div className="space-y-3">
                 {orderedCourseItems.map((entry) => {
+                  if (entry.kind === "assessment") {
+                    const assessment = entry.item;
+                    const latestAttempt = assessment.latestAttempt;
+                    const href = latestAttempt?.status === "IN_PROGRESS"
+                      ? `/student/courses/${course.id}/assessments/${assessment.id}/attempts/${latestAttempt.id}`
+                      : `/student/courses/${course.id}/assessments/${assessment.id}`;
+                    const attemptStatus = latestAttempt?.status === "IN_PROGRESS"
+                      ? "Bạn đang làm dở đề này."
+                      : latestAttempt?.status === "SUBMITTED" && latestAttempt.pendingManualCount > 0
+                        ? `Đã nộp · ${latestAttempt.pendingManualCount} câu chờ giáo viên chấm.`
+                        : latestAttempt?.percentage !== null && latestAttempt?.percentage !== undefined
+                          ? `Lượt gần nhất: ${latestAttempt.percentage}% · ${latestAttempt.passed ? "Đạt" : "Chưa đạt"}.`
+                          : latestAttempt
+                            ? "Bạn đã nộp đề."
+                            : null;
+                    return (
+                      <Card key={assessment.id}>
+                        <CardContent className="flex flex-wrap items-center justify-between gap-4 py-5 sm:pt-5">
+                          <div className="flex min-w-0 items-start gap-3">
+                            <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                              <ClipboardCheck className="h-5 w-5" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-medium text-muted-foreground">Đề kiểm tra</p>
+                              <h3 className="mt-0.5 font-semibold">{assessment.title}</h3>
+                              <p className="mt-1 text-sm text-muted-foreground">
+                                {assessment.questionCount} câu{assessment.durationMinutes > 0 ? ` · ${assessment.durationMinutes} phút` : ""}
+                              </p>
+                              {attemptStatus && <p className="mt-1 text-xs text-muted-foreground">{attemptStatus}</p>}
+                            </div>
+                          </div>
+                          <Button asChild variant="outline">
+                            <Link to={href}>{latestAttempt?.status === "IN_PROGRESS" ? "Tiếp tục làm" : "Mở đề kiểm tra"}</Link>
+                          </Button>
+                        </CardContent>
+                      </Card>
+                    );
+                  }
                   if (entry.kind === "lesson") {
                     const lesson = entry.item as (typeof lessonsWithStatus)[number];
                     return (
@@ -618,7 +705,7 @@ export default function StudentCourseDetail() {
             : <div className="space-y-3">
                 {mockExams.map((exam, index) => (
                   <Card key={exam.id}>
-                    <CardContent className="flex flex-wrap items-center justify-between gap-4 pt-6">
+                    <CardContent className="flex flex-wrap items-center justify-between gap-4 py-6">
                       <div>
                         <h3 className="font-semibold">Đề số {index + 1}</h3>
                         <p className="mt-1 text-sm text-muted-foreground">

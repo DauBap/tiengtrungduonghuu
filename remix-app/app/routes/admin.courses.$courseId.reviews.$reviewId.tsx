@@ -1,5 +1,5 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { Form, Link, redirect, useLoaderData, useNavigation } from "react-router";
+import { Form, Link, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 import { requireRole } from "~/lib/session.server";
 import { prisma } from "~/lib/prisma.server";
 import { parseAnswerVariants } from "~/lib/listening-answer";
@@ -30,9 +30,44 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const form = await request.formData();
   const reviewSet = await prisma.courseReviewSet.findFirst({
     where: { id: params.reviewId!, courseId: params.courseId! },
-    include: { questions: { select: { id: true } } },
+    include: { questions: { select: { id: true, order: true } } },
   });
   if (!reviewSet) throw new Response("Không tìm thấy bộ ôn tập", { status: 404 });
+
+  if (form.get("intent") === "add-question") {
+    const direction = form.get("direction");
+    const prompt = String(form.get("newQuestionPrompt") ?? "").trim();
+    const answer = String(form.get("newQuestionAnswer") ?? "").trim();
+    const acceptedAnswers = parseAnswerVariants(
+      String(form.get("newQuestionAcceptedAnswers") ?? ""),
+      answer,
+    );
+    const explanation = String(form.get("newQuestionExplanation") ?? "").trim() || null;
+
+    if (direction !== "VI2ZH" && direction !== "ZH2VI") {
+      return { error: "Vui lòng chọn chiều dịch hợp lệ." };
+    }
+    if (!prompt || !answer) {
+      return { error: "Vui lòng nhập đầy đủ câu hỏi và đáp án." };
+    }
+    if (prompt.length > 2000 || answer.length > 1000 || explanation && explanation.length > 2000) {
+      return { error: "Nội dung câu hỏi, đáp án hoặc giải thích quá dài." };
+    }
+
+    await prisma.courseReviewQuestion.create({
+      data: {
+        setId: reviewSet.id,
+        direction,
+        type: "TRANSLATION",
+        prompt,
+        answer,
+        acceptedAnswers,
+        explanation,
+        order: Math.max(-1, ...reviewSet.questions.map((question) => question.order)) + 1,
+      },
+    });
+    return redirect(`/admin/courses/${params.courseId}/reviews/${reviewSet.id}`);
+  }
 
   const title = String(form.get("title") ?? "").trim();
   const subtitle = String(form.get("subtitle") ?? "").trim();
@@ -67,6 +102,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
 export default function AdminReviewEdit() {
   const { user, course, reviewSet } = useLoaderData<typeof loader>();
+  const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const isSubmitting = navigation.state === "submitting";
 
@@ -80,6 +116,12 @@ export default function AdminReviewEdit() {
           <h1 className="text-2xl font-bold tracking-tight">Chỉnh sửa bộ ôn tập</h1>
           <p className="mt-1 text-sm text-muted-foreground">Vị trí {reviewSet.order}</p>
         </div>
+
+        {actionData?.error && (
+          <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+            {actionData.error}
+          </div>
+        )}
 
         <Form method="post" className="space-y-6">
           <Card>
@@ -144,6 +186,53 @@ export default function AdminReviewEdit() {
             </Button>
           </div>
         </Form>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Thêm câu hỏi</CardTitle>
+            <CardDescription>Tạo câu hỏi dịch mới trong bộ ôn tập này.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Form method="post" className="space-y-4">
+              <input type="hidden" name="intent" value="add-question" />
+              <div className="space-y-2">
+                <Label htmlFor="new-question-direction">Chiều dịch</Label>
+                <select
+                  id="new-question-direction"
+                  name="direction"
+                  defaultValue="VI2ZH"
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                >
+                  <option value="VI2ZH">Việt → Trung</option>
+                  <option value="ZH2VI">Trung → Việt</option>
+                </select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="new-question-prompt">Câu hỏi</Label>
+                <Textarea id="new-question-prompt" name="newQuestionPrompt" rows={2} maxLength={2000} required />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="new-question-answer">Đáp án</Label>
+                <Input id="new-question-answer" name="newQuestionAnswer" maxLength={1000} required />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="new-question-accepted-answers">
+                  Đáp án khác được chấp nhận <span className="text-xs font-normal text-muted-foreground">(mỗi đáp án một dòng)</span>
+                </Label>
+                <Textarea id="new-question-accepted-answers" name="newQuestionAcceptedAnswers" rows={2} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="new-question-explanation">Giải thích (tùy chọn)</Label>
+                <Textarea id="new-question-explanation" name="newQuestionExplanation" rows={2} maxLength={2000} />
+              </div>
+              <div className="flex justify-end">
+                <Button type="submit" disabled={isSubmitting}>
+                  <Save className="mr-1.5 h-4 w-4" />{isSubmitting ? "Đang thêm..." : "Thêm câu hỏi"}
+                </Button>
+              </div>
+            </Form>
+          </CardContent>
+        </Card>
       </div>
     </AppShell>
   );
