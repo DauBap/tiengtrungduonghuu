@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { Form, Link, useActionData, useLoaderData } from "react-router";
 import { ArrowLeft, Eye, FileCheck2, RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { AppShell } from "~/components/layout/app-shell";
 import { EmptyState } from "~/components/common/empty-state";
 import { Button } from "~/components/ui/button";
@@ -643,6 +644,51 @@ export default function TeacherCourseItemProgress() {
   const actionData = useActionData<typeof action>();
   const isReview = item.type === "reviews";
   const isAssessment = item.type === "assessments";
+  const [selectedAssessmentAttemptId, setSelectedAssessmentAttemptId] = useState<string | null>(null);
+  const [submittedAssessmentAttemptId, setSubmittedAssessmentAttemptId] = useState<string | null>(null);
+  const assessmentDialogRef = useRef<HTMLDialogElement>(null);
+  const handledRequestedAttemptIdRef = useRef<string | null>(null);
+  const selectedAssessmentStudent = selectedAssessmentAttemptId
+    ? students.find((student) =>
+        "assessmentAttempts" in student
+        && student.assessmentAttempts.some((attempt) => attempt.id === selectedAssessmentAttemptId))
+    : undefined;
+  const selectedAssessmentAttempt = selectedAssessmentStudent && "assessmentAttempts" in selectedAssessmentStudent
+    ? selectedAssessmentStudent.assessmentAttempts.find((attempt) => attempt.id === selectedAssessmentAttemptId)
+    : undefined;
+  const canGradeSelectedAssessmentAttempt = selectedAssessmentAttempt?.status === "SUBMITTED"
+    && selectedAssessmentAttempt.pendingManualCount > 0;
+
+  useEffect(() => {
+    if (!isAssessment || !requestedAttemptId) {
+      handledRequestedAttemptIdRef.current = null;
+      return;
+    }
+    if (handledRequestedAttemptIdRef.current === requestedAttemptId) return;
+    const attemptExists = students.some((student) =>
+      "assessmentAttempts" in student
+      && student.assessmentAttempts.some((attempt) => attempt.id === requestedAttemptId));
+    if (!attemptExists) return;
+    handledRequestedAttemptIdRef.current = requestedAttemptId;
+    setSubmittedAssessmentAttemptId(null);
+    setSelectedAssessmentAttemptId(requestedAttemptId);
+  }, [isAssessment, requestedAttemptId, students]);
+
+  useEffect(() => {
+    const dialog = assessmentDialogRef.current;
+    if (selectedAssessmentAttempt && dialog && !dialog.open) dialog.showModal();
+  }, [selectedAssessmentAttempt]);
+
+  useEffect(() => {
+    if (!isAssessment || !actionData || !("success" in actionData) || !actionData.success) return;
+    setSelectedAssessmentAttemptId(null);
+    setSubmittedAssessmentAttemptId(null);
+  }, [actionData, isAssessment]);
+
+  const openAssessmentAttempt = (attemptId: string) => {
+    setSubmittedAssessmentAttemptId(null);
+    setSelectedAssessmentAttemptId(attemptId);
+  };
 
   return (
     <AppShell user={user}>
@@ -693,7 +739,7 @@ export default function TeacherCourseItemProgress() {
             </div>
           </CardHeader>
           <CardContent>
-            {actionData?.error && (
+            {actionData?.error && !selectedAssessmentAttempt && (
               <p role="alert" className="mb-4 rounded-md border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
                 {actionData.error}
               </p>
@@ -881,82 +927,21 @@ export default function TeacherCourseItemProgress() {
                                           <time className="mt-1 block text-xs text-muted-foreground" dateTime={attempt.date}>
                                             {formatDate(attempt.date)}
                                           </time>
-                                          {attempt.questions.length > 0 ? (
-                                            <Form method="post" className="mt-3 space-y-3">
-                                              <input type="hidden" name="classId" value={selectedClass.id} />
-                                              <input type="hidden" name="attemptId" value={attempt.id} />
-                                              <ol className="space-y-2">
-                                                {attempt.questions.map((question) => (
-                                                  <li key={question.id} className="rounded bg-muted/40 p-3">
-                                                    <p className="text-xs font-medium text-muted-foreground">
-                                                      Câu {question.number} · {question.sectionTitle} · Tối đa {question.points} điểm
-                                                    </p>
-                                                    <p className="mt-1 whitespace-pre-wrap break-words font-medium">{question.prompt}</p>
-                                                    <p className="mt-2 whitespace-pre-wrap break-words">
-                                                      <span className="text-muted-foreground">Học viên: </span>
-                                                      {question.answer || <span className="italic text-muted-foreground">Bỏ trống</span>}
-                                                    </p>
-                                                    {question.rubric && (
-                                                      <p className="mt-2 whitespace-pre-wrap break-words text-sm text-muted-foreground">
-                                                        <span className="font-medium text-foreground">Tiêu chí chấm: </span>{question.rubric}
-                                                      </p>
-                                                    )}
-                                                    {canGrade ? (
-                                                      <div className="mt-3 grid gap-3 sm:grid-cols-[9rem_minmax(0,1fr)]">
-                                                        <label htmlFor={`assessment-score-${attempt.id}-${question.id}`} className="text-sm font-medium">
-                                                          Điểm (0–{question.points})
-                                                          <input
-                                                            id={`assessment-score-${attempt.id}-${question.id}`}
-                                                            name={`score-${question.id}`}
-                                                            type="number"
-                                                            min="0"
-                                                            max={question.points}
-                                                            step="0.01"
-                                                            required
-                                                            defaultValue={question.score ?? ""}
-                                                            className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                                          />
-                                                        </label>
-                                                        <label htmlFor={`assessment-feedback-${attempt.id}-${question.id}`} className="text-sm font-medium">
-                                                          Nhận xét (không bắt buộc)
-                                                          <textarea
-                                                            id={`assessment-feedback-${attempt.id}-${question.id}`}
-                                                            name={`feedback-${question.id}`}
-                                                            defaultValue={question.feedback}
-                                                            maxLength={2000}
-                                                            rows={2}
-                                                            className="mt-1 w-full rounded-md border border-input bg-background px-2.5 py-2 text-sm font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                                          />
-                                                        </label>
-                                                      </div>
-                                                    ) : (
-                                                      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                                                        {question.score !== null && (
-                                                          <p><span className="font-medium">Điểm:</span> {question.score}/{question.points}</p>
-                                                        )}
-                                                        {question.feedback && (
-                                                          <p className="whitespace-pre-wrap break-words">
-                                                            <span className="font-medium">Nhận xét:</span> {question.feedback}
-                                                          </p>
-                                                        )}
-                                                      </div>
-                                                    )}
-                                                  </li>
-                                                ))}
-                                              </ol>
-                                              {canGrade && (
-                                                <div className="flex justify-end">
-                                                  <Button type="submit" name="intent" value="grade-course-assessment" size="sm">
-                                                    Lưu điểm và hoàn tất chấm
-                                                  </Button>
-                                                </div>
-                                              )}
-                                            </Form>
-                                          ) : (
-                                            <p className="mt-3 text-sm text-muted-foreground">
-                                              {canGrade ? "Không tìm thấy câu trả lời cần chấm. Hãy tải lại trang." : "Không có câu trả lời cần chấm thủ công."}
+                                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                                            <p className="text-sm text-muted-foreground">
+                                              {attempt.questions.length > 0
+                                                ? `${attempt.questions.length} câu trả lời`
+                                                : canGrade ? "Không tìm thấy câu cần chấm" : "Không có câu trả lời cần chấm"}
                                             </p>
-                                          )}
+                                            <Button
+                                              type="button"
+                                              size="sm"
+                                              variant={canGrade ? "default" : "outline"}
+                                              onClick={() => openAssessmentAttempt(attempt.id)}
+                                            >
+                                              {canGrade ? "Chấm bài" : "Xem bài"}
+                                            </Button>
+                                          </div>
                                         </li>
                                       );
                                     })}
@@ -986,6 +971,144 @@ export default function TeacherCourseItemProgress() {
           </CardContent>
         </Card>
       </div>
+      {selectedAssessmentAttempt && selectedAssessmentStudent && selectedClass && (
+        <dialog
+          ref={assessmentDialogRef}
+          aria-labelledby="progress-assessment-dialog-title"
+          className="fixed inset-0 m-0 grid h-dvh w-screen max-h-none max-w-none place-items-center overflow-y-auto border-0 bg-transparent p-3 text-foreground backdrop:bg-black/50 [&:not([open])]:hidden"
+          onClose={() => {
+            setSelectedAssessmentAttemptId(null);
+            setSubmittedAssessmentAttemptId(null);
+          }}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) event.currentTarget.close();
+          }}
+        >
+          <section className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border bg-background shadow-xl">
+            <header className="flex items-start justify-between gap-3 border-b p-4 sm:p-5">
+              <div className="min-w-0">
+                <h2 id="progress-assessment-dialog-title" className="text-lg font-semibold">Chấm đề kiểm tra</h2>
+                <p className="mt-1 truncate text-sm text-muted-foreground">
+                  {selectedAssessmentStudent.name ?? selectedAssessmentStudent.email} · {item.title} · Lượt {selectedAssessmentAttempt.attemptNumber}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {canGradeSelectedAssessmentAttempt ? "Đang chờ giáo viên chấm" : selectedAssessmentAttempt.status === "GRADED" ? "Đã chấm" : "Đã nộp"}
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => assessmentDialogRef.current?.close()}
+              >
+                Đóng
+              </Button>
+            </header>
+            <Form
+              method="post"
+              className="flex min-h-0 flex-1 flex-col"
+              onSubmit={() => setSubmittedAssessmentAttemptId(selectedAssessmentAttempt.id)}
+            >
+              {canGradeSelectedAssessmentAttempt && (
+                <>
+                  <input type="hidden" name="intent" value="grade-course-assessment" />
+                  <input type="hidden" name="classId" value={selectedClass.id} />
+                  <input type="hidden" name="attemptId" value={selectedAssessmentAttempt.id} />
+                </>
+              )}
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
+                <p className="text-sm text-muted-foreground">
+                  {canGradeSelectedAssessmentAttempt
+                    ? "Chấm điểm và thêm nhận xét cho từng câu trả lời."
+                    : "Câu trả lời và kết quả chấm của học viên."}
+                </p>
+                {submittedAssessmentAttemptId === selectedAssessmentAttempt.id && actionData?.error && (
+                  <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+                    {actionData.error}
+                  </p>
+                )}
+                {selectedAssessmentAttempt.questions.length > 0 ? (
+                  <ol className="space-y-2">
+                    {selectedAssessmentAttempt.questions.map((question) => (
+                      <li key={question.id} className="rounded-md border bg-muted/30 p-3">
+                        <p className="text-xs font-medium text-muted-foreground">
+                          Câu {question.number} · {question.sectionTitle} · Tối đa {question.points} điểm
+                        </p>
+                        <p className="mt-1 whitespace-pre-wrap break-words font-medium">{question.prompt}</p>
+                        <p className="mt-2 whitespace-pre-wrap break-words">
+                          <span className="text-muted-foreground">Học viên: </span>
+                          {question.answer || <span className="italic text-muted-foreground">Bỏ trống</span>}
+                        </p>
+                        {question.rubric && (
+                          <p className="mt-2 whitespace-pre-wrap break-words text-sm text-muted-foreground">
+                            <span className="font-medium text-foreground">Tiêu chí chấm: </span>{question.rubric}
+                          </p>
+                        )}
+                        {canGradeSelectedAssessmentAttempt ? (
+                          <div className="mt-3 grid gap-3 sm:grid-cols-[9rem_minmax(0,1fr)]">
+                            <label htmlFor={`assessment-score-${selectedAssessmentAttempt.id}-${question.id}`} className="text-sm font-medium">
+                              Điểm (0–{question.points})
+                              <input
+                                id={`assessment-score-${selectedAssessmentAttempt.id}-${question.id}`}
+                                name={`score-${question.id}`}
+                                type="number"
+                                min="0"
+                                max={question.points}
+                                step="0.01"
+                                required
+                                defaultValue={question.score ?? ""}
+                                className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              />
+                            </label>
+                            <label htmlFor={`assessment-feedback-${selectedAssessmentAttempt.id}-${question.id}`} className="text-sm font-medium">
+                              Nhận xét (không bắt buộc)
+                              <textarea
+                                id={`assessment-feedback-${selectedAssessmentAttempt.id}-${question.id}`}
+                                name={`feedback-${question.id}`}
+                                defaultValue={question.feedback}
+                                maxLength={2000}
+                                rows={2}
+                                className="mt-1 w-full rounded-md border border-input bg-background px-2.5 py-2 text-sm font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              />
+                            </label>
+                          </div>
+                        ) : (
+                          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                            {question.score !== null && (
+                              <p><span className="font-medium">Điểm:</span> {question.score}/{question.points}</p>
+                            )}
+                            {question.feedback && (
+                              <p className="whitespace-pre-wrap break-words">
+                                <span className="font-medium">Nhận xét:</span> {question.feedback}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p role="alert" className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-800 dark:text-amber-200">
+                    {canGradeSelectedAssessmentAttempt
+                      ? "Không tìm thấy câu trả lời cần chấm. Hãy tải lại trang."
+                      : "Không có câu trả lời cần chấm thủ công."}
+                  </p>
+                )}
+              </div>
+              <footer className="flex flex-wrap justify-end gap-2 border-t bg-muted/20 p-4">
+                <Button type="button" variant="outline" onClick={() => assessmentDialogRef.current?.close()}>
+                  Đóng
+                </Button>
+                {canGradeSelectedAssessmentAttempt && (
+                  <Button type="submit" disabled={selectedAssessmentAttempt.questions.length === 0}>
+                    Lưu điểm và hoàn tất chấm
+                  </Button>
+                )}
+              </footer>
+            </Form>
+          </section>
+        </dialog>
+      )}
     </AppShell>
   );
 }
