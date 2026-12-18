@@ -986,6 +986,14 @@ export async function loader({ request }: LoaderFunctionArgs) {
     const courseItems = [
       ...lessons.map((lesson) => ({ kind: "lesson" as const, ...lesson })),
       ...reviews.map((review) => ({ kind: "review" as const, ...review })),
+      ...courseAssessments.map((assessment, index) => ({
+        kind: "assessment" as const,
+        id: assessment.id,
+        order: assessment.order,
+        label: `Đề kiểm tra ${index + 1}`,
+        title: assessment.title,
+        questionCount: assessment.sections.reduce((total, section) => total + section._count.questions, 0),
+      })),
     ].sort((a, b) => a.order - b.order);
     const progressItems = [
       ...courseItems,
@@ -995,13 +1003,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
         label: `Thi thử ${index + 1}`,
         title: mockExam.title,
         questionCount: mockExam.sections.reduce((total, section) => total + section._count.questions, 0),
-      })),
-      ...courseAssessments.map((assessment, index) => ({
-        kind: "assessment" as const,
-        id: assessment.id,
-        label: `Đề kiểm tra ${index + 1}`,
-        title: assessment.title,
-        questionCount: assessment.sections.reduce((total, section) => total + section._count.questions, 0),
       })),
     ];
     const grammarProgressByUserLesson = new Map<string, ReturnType<typeof getGrammarActivityProgress>>();
