@@ -138,6 +138,14 @@ interface MockExamProgressDialogState {
   attemptId: string;
 }
 
+interface AssessmentGradingDialogState {
+  classId: string;
+  courseId: string;
+  assessmentId: string;
+  studentId: string;
+  attemptId: string;
+}
+
 interface DashboardWrongAnswer {
   prompt: string;
   full: string;
@@ -1785,6 +1793,8 @@ export default function TeacherIndex() {
   const reviewProgressFetcher = useFetcher<typeof courseItemProgressLoader>();
   const reviewGradingFetcher = useFetcher<typeof courseItemProgressAction>();
   const mockExamAttemptFetcher = useFetcher<typeof mockExamAttemptLoader>();
+  const assessmentGradingFetcher = useFetcher<typeof courseItemProgressLoader>();
+  const assessmentGradeSubmitFetcher = useFetcher<typeof courseItemProgressAction>();
   const gradeSubmitFetcher = useFetcher<{ success?: boolean; attemptId?: string; error?: string }>();
   const workbookGradingFetcher = useFetcher<WorkbookGradingData>();
   const workbookGradeSubmitFetcher = useFetcher<{ success?: boolean; attemptId?: string; error?: string }>();
@@ -1817,6 +1827,8 @@ export default function TeacherIndex() {
   const [pendingGrammarClassId, setPendingGrammarClassId] = useState<string | null>(null);
   const [pendingReviewClassId, setPendingReviewClassId] = useState<string | null>(null);
   const [pendingAssessmentDialog, setPendingAssessmentDialog] = useState<{ classId: string; assessmentId: string } | null>(null);
+  const [assessmentGradingAttempt, setAssessmentGradingAttempt] = useState<AssessmentGradingDialogState | null>(null);
+  const [assessmentGradeSubmissionAttemptId, setAssessmentGradeSubmissionAttemptId] = useState<string | null>(null);
   const [isLeaderboardOpen, setIsLeaderboardOpen] = useState(false);
   const [selectedLeaderboardClassId, setSelectedLeaderboardClassId] = useState<string | null>(null);
   const [unsavedReviewCloseTarget, setUnsavedReviewCloseTarget] = useState<"queue" | "progress" | null>(null);
@@ -1841,6 +1853,7 @@ export default function TeacherIndex() {
   const [initializedGradeAttemptId, setInitializedGradeAttemptId] = useState<string | null>(null);
   const handledGradeAttemptId = useRef<string | null>(null);
   const handledReviewGradingAttemptId = useRef<string | null>(null);
+  const handledAssessmentGradeAttemptId = useRef<string | null>(null);
   const handledInitialGradeNavigationKey = useRef<string | null>(null);
   const handledInitialWorkbookAttemptId = useRef<string | null>(null);
   const handledWorkbookGradeAttemptId = useRef<string | null>(null);
@@ -1853,6 +1866,17 @@ export default function TeacherIndex() {
   const pendingAssessmentDialogItem = pendingAssessmentDialogClass?.pendingAssessmentAttempts.find(
     (assessment) => assessment.assessmentId === pendingAssessmentDialog?.assessmentId,
   );
+  const assessmentGradingData = assessmentGradingFetcher.data?.item.type === "assessments"
+    ? assessmentGradingFetcher.data
+    : null;
+  const assessmentGradingStudent = assessmentGradingData?.students.find(
+    (student) => "assessmentAttempts" in student && student.id === assessmentGradingAttempt?.studentId,
+  );
+  const assessmentGradingAttemptData = assessmentGradingStudent && "assessmentAttempts" in assessmentGradingStudent
+    ? assessmentGradingStudent.assessmentAttempts.find(
+        (attempt) => attempt.id === assessmentGradingAttempt?.attemptId,
+      )
+    : undefined;
   const pendingClassReviews = pendingReviews.filter((attempt) => attempt.classId === pendingReviewClassId);
   const selectedLeaderboard = classLeaderboards.find((item) => item.id === selectedLeaderboardClassId)
     ?? classLeaderboards[0];
@@ -2231,6 +2255,7 @@ export default function TeacherIndex() {
     || pendingGrammarClass
     || pendingReviewClass
     || pendingAssessmentDialog
+    || assessmentGradingAttempt
     || gradingAttemptId
     || workbookGradingAttemptId
     || selectedTranslationSubmissionId
@@ -2266,12 +2291,13 @@ export default function TeacherIndex() {
   }, [location.key]);
 
   useEffect(() => {
-    if (!selectedStudentId && !selectedActivityReview && !selectedReviewProgress && !selectedMockExamProgress && !selectedLessonReview && !isReminderDetailsOpen && !pendingGrammarClassId && !pendingReviewClassId && !pendingAssessmentDialog && !gradingAttemptId && !workbookGradingAttemptId && !selectedTranslationSubmissionId && !gradingComplete) return;
+    if (!selectedStudentId && !selectedActivityReview && !selectedReviewProgress && !selectedMockExamProgress && !selectedLessonReview && !isReminderDetailsOpen && !pendingGrammarClassId && !pendingReviewClassId && !pendingAssessmentDialog && !assessmentGradingAttempt && !gradingAttemptId && !workbookGradingAttemptId && !selectedTranslationSubmissionId && !gradingComplete) return;
     const closeOnEscape = (event: KeyboardEvent) => {
       if (
         event.key === "Escape"
         && gradeSubmitFetcher.state !== "submitting"
         && workbookGradeSubmitFetcher.state !== "submitting"
+        && assessmentGradeSubmitFetcher.state === "idle"
         && TranslationGradeFetcher.state !== "submitting"
         && reviewGradingFetcher.state === "idle"
       ) {
@@ -2289,6 +2315,7 @@ export default function TeacherIndex() {
         setIsReminderDetailsOpen(false);
         setPendingGrammarClassId(null);
         setPendingAssessmentDialog(null);
+        setAssessmentGradingAttempt(null);
         setGradingAttemptId(null);
         setWorkbookGradingAttemptId(null);
         setSelectedTranslationSubmissionId(null);
@@ -2298,7 +2325,7 @@ export default function TeacherIndex() {
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [selectedStudentId, selectedActivityReview, selectedReviewProgress, selectedMockExamProgress, selectedLessonReview, isReminderDetailsOpen, pendingGrammarClassId, pendingReviewClassId, pendingAssessmentDialog, gradingAttemptId, workbookGradingAttemptId, selectedTranslationSubmissionId, gradingComplete, unsavedReviewCloseTarget, gradeSubmitFetcher.state, workbookGradeSubmitFetcher.state, TranslationGradeFetcher.state, reviewGradingFetcher.state, closePendingReviewModal, closeReviewProgress]);
+  }, [selectedStudentId, selectedActivityReview, selectedReviewProgress, selectedMockExamProgress, selectedLessonReview, isReminderDetailsOpen, pendingGrammarClassId, pendingReviewClassId, pendingAssessmentDialog, assessmentGradingAttempt, gradingAttemptId, workbookGradingAttemptId, selectedTranslationSubmissionId, gradingComplete, unsavedReviewCloseTarget, gradeSubmitFetcher.state, workbookGradeSubmitFetcher.state, assessmentGradeSubmitFetcher.state, TranslationGradeFetcher.state, reviewGradingFetcher.state, closePendingReviewModal, closeReviewProgress]);
 
   const gradingData = gradingFetcher.data?.attempt ? gradingFetcher.data : null;
   useEffect(() => {
@@ -2366,6 +2393,31 @@ export default function TeacherIndex() {
     setWorkbookGradingAttemptId(null);
     revalidator.revalidate();
   }, [workbookGradeSubmitFetcher.data, workbookGradeSubmitFetcher.state, workbookGradingAttemptId, revalidator]);
+
+  useEffect(() => {
+    const submission = assessmentGradeSubmitFetcher.data;
+    if (
+      assessmentGradeSubmitFetcher.state !== "idle"
+      || !submission?.success
+      || !("attemptId" in submission)
+      || !submission.attemptId
+      || submission.attemptId !== assessmentGradingAttempt?.attemptId
+      || handledAssessmentGradeAttemptId.current === submission.attemptId
+    ) return;
+    handledAssessmentGradeAttemptId.current = submission.attemptId;
+    setAssessmentGradingAttempt(null);
+    setAssessmentGradeSubmissionAttemptId(null);
+    if (pendingAssessmentDialogItem?.attempts.length === 1) {
+      setPendingAssessmentDialog(null);
+    }
+    revalidator.revalidate();
+  }, [
+    assessmentGradeSubmitFetcher.data,
+    assessmentGradeSubmitFetcher.state,
+    assessmentGradingAttempt,
+    pendingAssessmentDialogItem,
+    revalidator,
+  ]);
 
   const reminderRows = selectedClass && selectedLesson
     ? selectedClass.activityData.flatMap((student) => {
@@ -2466,6 +2518,19 @@ export default function TeacherIndex() {
     setWorkbookGradingAttemptId(attemptId);
     workbookGradingFetcher.load(
       `/teacher/courses/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(lessonId)}/students/${encodeURIComponent(studentId)}/workbook-history/attempts/${encodeURIComponent(attemptId)}`,
+    );
+  };
+  const openAssessmentGradingAttempt = (
+    classId: string,
+    courseId: string,
+    assessmentId: string,
+    studentId: string,
+    attemptId: string,
+  ) => {
+    setAssessmentGradeSubmissionAttemptId(null);
+    setAssessmentGradingAttempt({ classId, courseId, assessmentId, studentId, attemptId });
+    assessmentGradingFetcher.load(
+      `/teacher/courses/${encodeURIComponent(courseId)}/progress/assessments/${encodeURIComponent(assessmentId)}?classId=${encodeURIComponent(classId)}&attemptId=${encodeURIComponent(attemptId)}`,
     );
   };
 
@@ -2844,9 +2909,9 @@ export default function TeacherIndex() {
                           <span className="mt-3 block text-xs text-muted-foreground">{cls.enrollments.length} học viên · {cls.lessons.length} bài học</span>
                         </button>
                         <div className="space-y-2 border-t border-border/70 pt-3">
-                          <div className="flex min-h-[34px] items-center justify-between gap-2">
-                            <span className="text-xs font-medium text-muted-foreground">Bài tập</span>
-                            {pendingCount > 0 ? (
+                          {pendingCount > 0 && (
+                            <div className="flex min-h-[34px] items-center justify-between gap-2">
+                              <span className="text-xs font-medium text-muted-foreground">Bài tập</span>
                               <Button
                                 type="button"
                                 aria-label={`Cần chấm ${pendingCount} bài của lớp ${cls.name}`}
@@ -2868,15 +2933,8 @@ export default function TeacherIndex() {
                                 <ClipboardList className="mr-1.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                                 <span className="truncate">Cần chấm {pendingCount} bài</span>
                               </Button>
-                            ) : classPendingReviews.length === 0 && classPendingAssessments.length === 0 ? (
-                              <span className="inline-flex h-[34px] items-center gap-1.5 rounded-lg border border-emerald-200/80 bg-emerald-50 px-3 text-xs font-medium text-emerald-700">
-                                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                Đã chấm hết bài
-                              </span>
-                            ) : (
-                              <span className="text-xs text-muted-foreground">Không có bài tập cần chấm</span>
-                            )}
-                          </div>
+                            </div>
+                          )}
                           {classPendingReviews.length > 0 && (
                             <div className="flex min-h-[34px] items-center justify-between gap-2">
                               <span className="text-xs font-medium text-muted-foreground">Ôn tập</span>
@@ -4252,10 +4310,14 @@ export default function TeacherIndex() {
                   <li key={attempt.attemptId}>
                     <button
                       type="button"
+                      aria-haspopup="dialog"
                       onClick={() => {
-                        setPendingAssessmentDialog(null);
-                        navigate(
-                          `/teacher/courses/${encodeURIComponent(pendingAssessmentDialogClass.courseId)}/progress/assessments/${encodeURIComponent(pendingAssessmentDialogItem.assessmentId)}?classId=${encodeURIComponent(pendingAssessmentDialogClass.id)}&attemptId=${encodeURIComponent(attempt.attemptId)}`,
+                        openAssessmentGradingAttempt(
+                          pendingAssessmentDialogClass.id,
+                          pendingAssessmentDialogClass.courseId,
+                          pendingAssessmentDialogItem.assessmentId,
+                          attempt.userId,
+                          attempt.attemptId,
                         );
                       }}
                       className="group flex min-h-[68px] w-full items-center justify-between gap-4 py-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
@@ -4281,6 +4343,174 @@ export default function TeacherIndex() {
               <footer className="border-t bg-muted/30 px-5 py-3.5 text-xs text-muted-foreground sm:px-6">
                 Chọn học viên để mở lượt làm cần chấm.
               </footer>
+            </section>
+          </div>
+        )}
+
+        {assessmentGradingAttempt && (
+          <div
+            className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-6"
+            role="presentation"
+            onClick={(event) => {
+              if (event.target === event.currentTarget && assessmentGradeSubmitFetcher.state === "idle") {
+                setAssessmentGradingAttempt(null);
+              }
+            }}
+          >
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="assessment-grading-title"
+              className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border bg-background shadow-xl"
+            >
+              <div className="flex items-start justify-between gap-3 border-b p-4 sm:p-5">
+                <div className="min-w-0">
+                  <h2 id="assessment-grading-title" className="text-lg font-semibold">Chấm đề kiểm tra</h2>
+                  <p className="mt-1 truncate text-sm text-muted-foreground">
+                    {assessmentGradingStudent?.name ?? assessmentGradingStudent?.email ?? "Đang tải học viên"}
+                    {assessmentGradingData?.item.title
+                      ? ` · ${assessmentGradingData.item.title}`
+                      : pendingAssessmentDialogItem ? ` · ${pendingAssessmentDialogItem.title}` : ""}
+                    {assessmentGradingAttemptData ? ` · Lượt ${assessmentGradingAttemptData.attemptNumber}` : ""}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Đóng cửa sổ chấm đề kiểm tra"
+                  disabled={assessmentGradeSubmitFetcher.state !== "idle"}
+                  onClick={() => setAssessmentGradingAttempt(null)}
+                  className="shrink-0 rounded-md p-2 text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              {assessmentGradingFetcher.state === "loading" ? (
+                <div className="flex items-center justify-center gap-2 p-8 text-sm text-muted-foreground" role="status">
+                  <Loader2 className="h-4 w-4 animate-spin" />Đang tải bài làm...
+                </div>
+              ) : !assessmentGradingData || !assessmentGradingStudent || !assessmentGradingAttemptData ? (
+                <div className="p-8 text-center">
+                  <p role="alert" className="text-sm text-destructive">
+                    Không tải được bài làm. Hãy thử tải lại.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="mt-3"
+                    onClick={() => openAssessmentGradingAttempt(
+                      assessmentGradingAttempt.classId,
+                      assessmentGradingAttempt.courseId,
+                      assessmentGradingAttempt.assessmentId,
+                      assessmentGradingAttempt.studentId,
+                      assessmentGradingAttempt.attemptId,
+                    )}
+                  >
+                    Thử tải lại
+                  </Button>
+                </div>
+              ) : (
+                <assessmentGradeSubmitFetcher.Form
+                  method="post"
+                  action={`/teacher/courses/${encodeURIComponent(assessmentGradingAttempt.courseId)}/progress/assessments/${encodeURIComponent(assessmentGradingAttempt.assessmentId)}`}
+                  onSubmit={() => setAssessmentGradeSubmissionAttemptId(assessmentGradingAttempt.attemptId)}
+                  className="flex min-h-0 flex-1 flex-col"
+                >
+                  <input type="hidden" name="intent" value="grade-course-assessment" />
+                  <input type="hidden" name="classId" value={assessmentGradingAttempt.classId} />
+                  <input type="hidden" name="attemptId" value={assessmentGradingAttempt.attemptId} />
+                  <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
+                    <p className="text-sm text-muted-foreground">
+                      Chấm điểm và thêm nhận xét cho từng câu trả lời.
+                    </p>
+                    {assessmentGradeSubmissionAttemptId === assessmentGradingAttempt.attemptId
+                      && assessmentGradeSubmitFetcher.data
+                      && "error" in assessmentGradeSubmitFetcher.data
+                      && assessmentGradeSubmitFetcher.data.error && (
+                        <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+                          {assessmentGradeSubmitFetcher.data.error}
+                        </p>
+                      )}
+                    {assessmentGradingAttemptData.questions.length === 0 ? (
+                      <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+                        Không tìm thấy câu trả lời cần chấm. Hãy tải lại lượt làm.
+                      </p>
+                    ) : (
+                      assessmentGradingAttemptData.questions.map((question) => (
+                        <article key={question.id} className="space-y-2 rounded-lg border p-3 sm:p-4">
+                          <div className="space-y-1">
+                            <p className="text-xs font-medium text-muted-foreground">
+                              {question.sectionTitle} · Câu {question.number} · Tối đa {question.points} điểm
+                            </p>
+                            {question.prompt && <p className="whitespace-pre-wrap text-sm font-medium">{question.prompt}</p>}
+                            <p className="whitespace-pre-wrap break-words text-sm">
+                              <span className="text-muted-foreground">Học viên trả lời: </span>
+                              {question.answer || <span className="italic text-muted-foreground">Bỏ trống</span>}
+                            </p>
+                            {question.rubric && (
+                              <p className="whitespace-pre-wrap text-sm text-muted-foreground">
+                                <span className="font-medium text-foreground">Tiêu chí chấm: </span>{question.rubric}
+                              </p>
+                            )}
+                          </div>
+                          <div className="grid gap-3 sm:grid-cols-[9rem_minmax(0,1fr)]">
+                            <label
+                              htmlFor={`assessment-score-${assessmentGradingAttempt.attemptId}-${question.id}`}
+                              className="text-sm font-medium"
+                            >
+                              Điểm (0–{question.points})
+                              <input
+                                id={`assessment-score-${assessmentGradingAttempt.attemptId}-${question.id}`}
+                                name={`score-${question.id}`}
+                                type="number"
+                                min="0"
+                                max={question.points}
+                                step="0.01"
+                                required
+                                defaultValue={question.score ?? ""}
+                                className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              />
+                            </label>
+                            <label
+                              htmlFor={`assessment-feedback-${assessmentGradingAttempt.attemptId}-${question.id}`}
+                              className="text-sm font-medium"
+                            >
+                              Nhận xét (không bắt buộc)
+                              <textarea
+                                id={`assessment-feedback-${assessmentGradingAttempt.attemptId}-${question.id}`}
+                                name={`feedback-${question.id}`}
+                                defaultValue={question.feedback}
+                                maxLength={2000}
+                                rows={2}
+                                className="mt-1 w-full rounded-md border border-input bg-background px-2.5 py-2 text-sm font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              />
+                            </label>
+                          </div>
+                        </article>
+                      ))
+                    )}
+                  </div>
+                  <footer className="flex justify-end gap-2 border-t p-4 sm:px-5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={assessmentGradeSubmitFetcher.state !== "idle"}
+                      onClick={() => setAssessmentGradingAttempt(null)}
+                    >
+                      Để sau
+                    </Button>
+                    <Button
+                      type="submit"
+                      disabled={
+                        assessmentGradeSubmitFetcher.state !== "idle"
+                        || assessmentGradingAttemptData.questions.length === 0
+                      }
+                    >
+                      {assessmentGradeSubmitFetcher.state !== "idle" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                      {assessmentGradeSubmitFetcher.state !== "idle" ? "Đang lưu..." : "Lưu điểm và hoàn tất chấm"}
+                    </Button>
+                  </footer>
+                </assessmentGradeSubmitFetcher.Form>
+              )}
             </section>
           </div>
         )}
