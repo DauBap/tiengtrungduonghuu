@@ -189,6 +189,22 @@ test("grades ordering only when every token is in the expected position", () => 
   );
 });
 
+test("accepts alternate sentence forms for ordering questions", () => {
+  const payload = {
+    orderedTokens: ["老师的话", "你", "听得懂", "吗"],
+    acceptedAnswers: ["你听得懂老师的话吗"],
+  };
+
+  assert.deepEqual(
+    gradeCourseAssessmentAnswer("ORDERING", payload, ["你", "听得懂", "老师的话", "吗"], 1),
+    { score: 1, isGraded: true },
+  );
+  assert.deepEqual(
+    gradeCourseAssessmentAnswer("ORDERING", payload, ["老师的话", "吗", "你", "听得懂"], 1),
+    { score: 0, isGraded: true },
+  );
+});
+
 test("reads assessment run settings with defaults and rejects malformed values", () => {
   assert.deepEqual(readCourseAssessmentRunSettings({ timing: { durationMinutes: 60 } }), {
     durationMinutes: 60,

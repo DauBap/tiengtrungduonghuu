@@ -473,7 +473,11 @@ export function gradeCourseAssessmentAnswer(
     const submitted = Array.isArray(response) ? response : response.split(/\r?\n/);
     const correct = payload.orderedTokens.map(normalizeAnswer);
     const actual = submitted.map(normalizeAnswer);
-    const isCorrect = actual.length === correct.length && actual.every((token, index) => token === correct[index]);
+    const matchesOrder = actual.length === correct.length && actual.every((token, index) => token === correct[index]);
+    const matchesAcceptedAnswer = payload.acceptedAnswers.some(
+      (answer) => normalizeAnswer(submitted.join("")) === normalizeAnswer(answer),
+    );
+    const isCorrect = matchesOrder || matchesAcceptedAnswer;
     return { score: isCorrect ? points : 0, isGraded: true };
   }
 
