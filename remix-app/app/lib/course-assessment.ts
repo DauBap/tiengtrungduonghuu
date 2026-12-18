@@ -92,6 +92,49 @@ export function formatCourseAssessmentQuestionPrompt(prompt: string, questionNum
   return `Câu ${questionNumber}. ${content}`;
 }
 
+function isPinyinOnlyText(text: string) {
+  const content = text.trim().replace(/^(?:[A-D][.)、]\s*|Câu\s*\d+\s*[.):：、-]?\s*)/i, "");
+  return content.length > 0
+    && /^[A-Za-züÜāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜńňǹḿ0-9\s'’.,!?;:()\-]+$/.test(content)
+    && /[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜńňǹḿ]/i.test(content)
+    && !/[ăâđêôơư]/i.test(content);
+}
+
+function isPinyinAnnotation(text: string) {
+  const content = text.trim();
+  return content.length > 0
+    && /^[A-Za-züÜāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜńňǹḿ0-9\s'’.,!?;:\-]+$/.test(content)
+    && /[A-Za-z]/.test(content)
+    && !/[ăâđêôơư]/i.test(content);
+}
+
+export function hideCourseAssessmentPinyin(
+  text: string,
+  options: { hideRomanizedLines?: boolean; hideStandalonePinyin?: boolean } = {},
+) {
+  let hidden = text.replace(
+    /(^|\n)[ \t]*Pinyin:[ \t]*\r?\n[\s\S]*?(?=\r?\n[ \t]*\r?\n|$)/gi,
+    "$1",
+  );
+
+  if (options.hideRomanizedLines) {
+    hidden = hidden
+      .split(/\r?\n/)
+      .filter((line) => !isPinyinOnlyText(line))
+      .join("\n");
+  }
+
+  hidden = hidden
+    .replace(/(^|\n)[ \t]*\(([^()\r\n]+)\)[ \t]*(?=\r?\n|$)/g, (match, lineStart: string, content: string) =>
+      isPinyinOnlyText(content) ? lineStart : match)
+    .replace(/([\u3400-\u9fff”"'’])\s*[（(]([^()（）]+)[）)]/g, (match, preceding: string, content: string) =>
+      isPinyinAnnotation(content) ? preceding : match);
+
+  if (options.hideStandalonePinyin && isPinyinOnlyText(hidden)) return "";
+
+  return hidden.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
 export function isCourseAssessmentQuestionType(value: string): value is CourseAssessmentQuestionType {
   return (COURSE_ASSESSMENT_QUESTION_TYPES as readonly string[]).includes(value);
 }
@@ -411,6 +454,7 @@ export function courseAssessmentQuestionNeedsTeacherGrading(
     return !payload.options.some((option) => option.isCorrect);
   }
   if (type === "ORDERING") return payload.orderedTokens.length < 2;
+  if (type === "TRANSLATION_ZH_VI" || type === "TRANSLATION_VI_ZH" || type === "ESSAY") return true;
   return !payload.answerKey.trim() && !payload.acceptedAnswers.some((answer) => answer.trim());
 }
 

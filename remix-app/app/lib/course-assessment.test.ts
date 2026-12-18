@@ -4,12 +4,41 @@ import {
   createCourseAssessmentSnapshot,
   calculateCourseAssessmentResult,
   formatCourseAssessmentQuestionPrompt,
+  hideCourseAssessmentPinyin,
   gradeCourseAssessmentAnswer,
   parseCourseAssessmentAnswerResponse,
   readCourseAssessmentRunSettings,
 } from "./course-assessment";
 
-test("auto-grades accepted translation answers and defers questions without a key", () => {
+test("hides Pinyin annotations while preserving Chinese text and Vietnamese parentheticals", () => {
+  assert.equal(
+    hideCourseAssessmentPinyin("“护照” (hùzhào) là hộ chiếu (nhà, khu dân cư)."),
+    "“护照” là hộ chiếu (nhà, khu dân cư).",
+  );
+  assert.equal(
+    hideCourseAssessmentPinyin("我叫李文。\n\nPinyin:\nWǒ jiào Lǐ Wén!"),
+    "我叫李文。",
+  );
+  assert.equal(
+    hideCourseAssessmentPinyin("Câu 29. 他看起来很年轻。\n(Tā kàn qilai hěn niánqīng.)"),
+    "Câu 29. 他看起来很年轻。",
+  );
+});
+
+test("hides Pinyin-only lines and choices only when requested", () => {
+  assert.equal(
+    hideCourseAssessmentPinyin("Câu 45. Wǒ de xíng (li) zài nǎr?\n我的行（..........）在哪儿？", {
+      hideRomanizedLines: true,
+    }),
+    "我的行（..........）在哪儿？",
+  );
+  assert.equal(
+    hideCourseAssessmentPinyin("xíngli", { hideStandalonePinyin: true }),
+    "",
+  );
+});
+
+test("sends translation and essay answers for teacher grading even when reference keys exist", () => {
   assert.deepEqual(
     gradeCourseAssessmentAnswer(
       "TRANSLATION_ZH_VI",
@@ -17,11 +46,73 @@ test("auto-grades accepted translation answers and defers questions without a ke
       " 您好 ",
       2,
     ),
-    { score: 2, isGraded: true },
+    { score: null, isGraded: false },
   );
   assert.deepEqual(
-    gradeCourseAssessmentAnswer("TRANSLATION_VI_ZH", {}, "你好", 2),
+    gradeCourseAssessmentAnswer("TRANSLATION_VI_ZH", { answerKey: "你好" }, "你好", 2),
     { score: null, isGraded: false },
+  );
+  assert.deepEqual(
+    gradeCourseAssessmentAnswer("ESSAY", { answerKey: "Bài mẫu" }, "Bài làm", 2),
+    { score: null, isGraded: false },
+  );
+  assert.deepEqual(
+    gradeCourseAssessmentAnswer("PINYIN_FILL", { answerKey: "急" }, "急", 2),
+    { score: 2, isGraded: true },
+  );
+});
+
+test("counts answered questions in the translation and essay sections as pending", () => {
+  const [section] = createCourseAssessmentSnapshot([{
+    id: "section",
+    title: "Dịch và viết",
+    description: null,
+    stimulus: null,
+    questions: [
+      {
+        id: "zh-vi",
+        type: "TRANSLATION_ZH_VI",
+        prompt: "Dịch câu này",
+        explanation: null,
+        points: 1,
+        required: true,
+        payload: { answerKey: "Đáp án mẫu" },
+      },
+      {
+        id: "vi-zh",
+        type: "TRANSLATION_VI_ZH",
+        prompt: "Dịch câu này",
+        explanation: null,
+        points: 1,
+        required: true,
+        payload: { answerKey: "参考答案" },
+      },
+      {
+        id: "essay",
+        type: "ESSAY",
+        prompt: "Viết đoạn văn",
+        explanation: null,
+        points: 1,
+        required: true,
+        payload: { answerKey: "Bài mẫu" },
+      },
+    ],
+  }]);
+
+  assert.deepEqual(
+    calculateCourseAssessmentResult(
+      section.questions,
+      { "zh-vi": "Bản dịch", "vi-zh": "我的答案", essay: "Bài viết" },
+      {},
+      50,
+    ),
+    {
+      totalPoints: 3,
+      earnedPoints: 0,
+      pendingManualCount: 3,
+      percentage: null,
+      passed: null,
+    },
   );
 });
 

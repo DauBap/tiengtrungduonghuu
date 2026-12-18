@@ -113,7 +113,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
       courseAssessmentQuestionNeedsTeacherGrading(question.type, question.payload)
       && hasAssessmentAnswer(answers[question.id]),
     );
-    if (manualQuestions.length !== attempt.pendingManualCount) {
+    // Existing attempts may have auto-graded translations before they became teacher-graded.
+    if (manualQuestions.length < attempt.pendingManualCount) {
       return { error: "Danh sách câu chờ chấm không khớp với bài làm. Hãy tải lại trang trước khi chấm." };
     }
 

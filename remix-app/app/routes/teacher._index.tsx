@@ -4327,7 +4327,7 @@ export default function TeacherIndex() {
                           {attempt.studentName}
                         </span>
                         <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                          Lượt {attempt.attemptNumber} · {attempt.pendingManualCount} câu cần chấm
+                          Lượt {attempt.attemptNumber} · Chờ giáo viên chấm
                           {attempt.submittedAt
                             ? ` · Nộp ${new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(attempt.submittedAt))}`
                             : ""}

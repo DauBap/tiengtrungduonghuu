@@ -11,6 +11,7 @@ import { isEnrolled } from "~/lib/db.server";
 import {
   calculateCourseAssessmentResult,
   formatCourseAssessmentQuestionPrompt,
+  hideCourseAssessmentPinyin,
   parseCourseAssessmentAnswerResponse,
   readCourseAssessmentSnapshot,
 } from "~/lib/course-assessment";
@@ -255,6 +256,7 @@ export default function StudentCourseAssessmentAttempt() {
   const saveFetcher = useFetcher<typeof action>();
   const [answers, setAnswers] = useState<Answers>(data.attempt.answers);
   const [dirty, setDirty] = useState(false);
+  const [showPinyin, setShowPinyin] = useState(false);
   const [now, setNow] = useState(Date.now());
   const formRef = useRef<HTMLFormElement>(null);
   const submitConfirmationRef = useRef<HTMLDialogElement>(null);
@@ -337,17 +339,29 @@ export default function StudentCourseAssessmentAttempt() {
               }
             </p>
           </div>
-          {isInProgress && remainingSeconds !== null && (
-            <div
-              className={`flex items-center gap-2 rounded-md border px-3 py-2 font-mono text-lg tabular-nums ${
-                remainingSeconds < 300 ? "border-destructive/40 text-destructive" : "text-foreground"
-              }`}
-              aria-label={`Thời gian còn lại ${formatTime(remainingSeconds)}`}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant={showPinyin ? "secondary" : "outline"}
+              aria-pressed={showPinyin}
+              aria-label="Phiên âm"
+              onClick={() => setShowPinyin((current) => !current)}
             >
-              <Clock3 className="h-4 w-4" />
-              {formatTime(remainingSeconds)}
-            </div>
-          )}
+              Phiên âm: {showPinyin ? "Bật" : "Tắt"}
+            </Button>
+            {isInProgress && remainingSeconds !== null && (
+              <div
+                className={`flex items-center gap-2 rounded-md border px-3 py-2 font-mono text-lg tabular-nums ${
+                  remainingSeconds < 300 ? "border-destructive/40 text-destructive" : "text-foreground"
+                }`}
+                aria-label={`Thời gian còn lại ${formatTime(remainingSeconds)}`}
+              >
+                <Clock3 className="h-4 w-4" />
+                {formatTime(remainingSeconds)}
+              </div>
+            )}
+          </div>
         </div>
 
         {actionData?.error && (
@@ -403,6 +417,7 @@ export default function StudentCourseAssessmentAttempt() {
               showResults={finished}
               showAnswers={data.attempt.showAnswers}
               showExplanations={data.attempt.showExplanations}
+              showPinyin={showPinyin}
             />
           ))}
 
@@ -485,6 +500,7 @@ function AssessmentSection({
   showResults,
   showAnswers,
   showExplanations,
+  showPinyin,
 }: {
   section: StudentAssessmentSection;
   sectionIndex: number;
@@ -495,16 +511,23 @@ function AssessmentSection({
   showResults: boolean;
   showAnswers: boolean;
   showExplanations: boolean;
+  showPinyin: boolean;
 }) {
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-lg">{section.title || `Phần ${sectionIndex + 1}`}</CardTitle>
-        {section.description && <CardDescription>{section.description}</CardDescription>}
+        {section.description && (
+          <CardDescription>
+            {showPinyin ? section.description : hideCourseAssessmentPinyin(section.description)}
+          </CardDescription>
+        )}
       </CardHeader>
       {section.stimulus && (
         <CardContent className="border-b pb-5">
-          <div className="whitespace-pre-wrap rounded-md bg-muted/40 p-4 text-sm leading-7">{section.stimulus}</div>
+          <div className="whitespace-pre-wrap rounded-md bg-muted/40 p-4 text-sm leading-7">
+            {showPinyin ? section.stimulus : hideCourseAssessmentPinyin(section.stimulus)}
+          </div>
         </CardContent>
       )}
       <CardContent className="space-y-5 pt-5">
@@ -519,6 +542,7 @@ function AssessmentSection({
             showResults={showResults}
             showAnswers={showAnswers}
             showExplanations={showExplanations}
+            showPinyin={showPinyin}
           />
         ))}
       </CardContent>
@@ -535,6 +559,7 @@ function AssessmentQuestion({
   showResults,
   showAnswers,
   showExplanations,
+  showPinyin,
 }: {
   question: StudentAssessmentQuestion;
   questionNumber: number;
@@ -544,6 +569,7 @@ function AssessmentQuestion({
   showResults: boolean;
   showAnswers: boolean;
   showExplanations: boolean;
+  showPinyin: boolean;
 }) {
   const payload = question.payload;
   const answerArray = Array.isArray(answer) ? answer : [];
@@ -551,6 +577,7 @@ function AssessmentQuestion({
   const isChoice = ["SINGLE_CHOICE", "TRUE_FALSE", "LISTENING"].includes(question.type);
   const isMultiple = question.type === "MULTIPLE_CHOICE";
   const hasCorrectChoice = payload.options.some((option) => option.isCorrect);
+  const promptIsAboutPinyin = /pinyin|phiên âm/i.test(question.prompt);
   const usedTokenCounts = new Map<string, number>();
   answerArray.forEach((token) => usedTokenCounts.set(token, (usedTokenCounts.get(token) ?? 0) + 1));
   const displayedTokenCounts = new Map<string, number>();
@@ -568,11 +595,25 @@ function AssessmentQuestion({
     if (selected) return "incorrect";
     return "default";
   };
+  const displayedOptionContent = (content: string) => {
+    if (showPinyin) return content;
+    const optionLabel = content.match(/^([A-Z][.)、]\s*)/i)?.[0];
+    if (promptIsAboutPinyin && optionLabel) {
+      const optionText = content.slice(optionLabel.length);
+      if (!hideCourseAssessmentPinyin(optionText, { hideStandalonePinyin: true })) return optionLabel;
+    }
+    return hideCourseAssessmentPinyin(content);
+  };
+  const displayedPrompt = formatCourseAssessmentQuestionPrompt(question.prompt, questionNumber);
 
   return (
     <fieldset className="space-y-3 border-b pb-5 last:border-0 last:pb-0" disabled={disabled}>
       <legend className="mb-3 block w-full">
-        <span className="font-medium">{formatCourseAssessmentQuestionPrompt(question.prompt, questionNumber)}</span>
+        <span className="font-medium">
+          {showPinyin
+            ? displayedPrompt
+            : hideCourseAssessmentPinyin(displayedPrompt, { hideRomanizedLines: question.type === "PINYIN_FILL" })}
+        </span>
         <span className="ml-2 text-xs text-muted-foreground">{question.points} điểm</span>
         {!question.required && <span className="ml-2 text-xs text-muted-foreground">Không bắt buộc</span>}
       </legend>
@@ -613,7 +654,7 @@ function AssessmentQuestion({
                   }}
                   className="mt-0.5 accent-primary"
                 />
-                <span className="flex-1">{option.content}</span>
+                <span className="flex-1">{displayedOptionContent(option.content)}</span>
                 {status === "correct" && <Check className="h-4 w-4 shrink-0 text-emerald-600" aria-label="Đáp án đúng" />}
                 {status === "incorrect" && <X className="h-4 w-4 shrink-0 text-destructive" aria-label="Lựa chọn chưa đúng" />}
               </label>
@@ -628,44 +669,47 @@ function AssessmentQuestion({
       {question.type === "ORDERING" && (
         <div className="space-y-3">
           <div className="flex min-h-11 flex-wrap gap-2 rounded-md border border-dashed p-2" aria-label="Các từ đã chọn theo thứ tự">
-            {answerArray.map((token, index) => (
-              <div key={`${question.id}-selected-${index}`} className="flex items-center gap-1 rounded bg-muted px-2 py-1 text-sm">
-                <span>{token}</span>
-                {!showResults && (
-                  <>
-                    <button
-                      type="button"
-                      className="rounded p-1 text-muted-foreground hover:bg-background disabled:opacity-40"
-                      disabled={disabled || index === 0}
-                      aria-label={`Di chuyển ${token} lên`}
-                      onClick={() => {
-                        const next = [...answerArray];
-                        [next[index - 1], next[index]] = [next[index], next[index - 1]];
-                        onChange(next);
-                      }}
-                    ><ArrowUp className="h-3.5 w-3.5" /></button>
-                    <button
-                      type="button"
-                      className="rounded p-1 text-muted-foreground hover:bg-background disabled:opacity-40"
-                      disabled={disabled || index === answerArray.length - 1}
-                      aria-label={`Di chuyển ${token} xuống`}
-                      onClick={() => {
-                        const next = [...answerArray];
-                        [next[index + 1], next[index]] = [next[index], next[index + 1]];
-                        onChange(next);
-                      }}
-                    ><ArrowDown className="h-3.5 w-3.5" /></button>
-                    <button
-                      type="button"
-                      className="rounded p-1 text-muted-foreground hover:bg-background"
-                      disabled={disabled}
-                      aria-label={`Bỏ ${token}`}
-                      onClick={() => onChange(answerArray.filter((_, itemIndex) => itemIndex !== index))}
-                    ><X className="h-3.5 w-3.5" /></button>
-                  </>
-                )}
-              </div>
-            ))}
+            {answerArray.map((token, index) => {
+              const displayedToken = showPinyin ? token : hideCourseAssessmentPinyin(token);
+              return (
+                <div key={`${question.id}-selected-${index}`} className="flex items-center gap-1 rounded bg-muted px-2 py-1 text-sm">
+                  <span>{displayedToken}</span>
+                  {!showResults && (
+                    <>
+                      <button
+                        type="button"
+                        className="rounded p-1 text-muted-foreground hover:bg-background disabled:opacity-40"
+                        disabled={disabled || index === 0}
+                        aria-label={`Di chuyển ${displayedToken} lên`}
+                        onClick={() => {
+                          const next = [...answerArray];
+                          [next[index - 1], next[index]] = [next[index], next[index - 1]];
+                          onChange(next);
+                        }}
+                      ><ArrowUp className="h-3.5 w-3.5" /></button>
+                      <button
+                        type="button"
+                        className="rounded p-1 text-muted-foreground hover:bg-background disabled:opacity-40"
+                        disabled={disabled || index === answerArray.length - 1}
+                        aria-label={`Di chuyển ${displayedToken} xuống`}
+                        onClick={() => {
+                          const next = [...answerArray];
+                          [next[index + 1], next[index]] = [next[index], next[index + 1]];
+                          onChange(next);
+                        }}
+                      ><ArrowDown className="h-3.5 w-3.5" /></button>
+                      <button
+                        type="button"
+                        className="rounded p-1 text-muted-foreground hover:bg-background"
+                        disabled={disabled}
+                        aria-label={`Bỏ ${displayedToken}`}
+                        onClick={() => onChange(answerArray.filter((_, itemIndex) => itemIndex !== index))}
+                      ><X className="h-3.5 w-3.5" /></button>
+                    </>
+                  )}
+                </div>
+              );
+            })}
             {answerArray.length === 0 && <span className="px-1 text-sm text-muted-foreground">Chọn các từ bên dưới rồi sắp xếp.</span>}
           </div>
           {!showResults && (
@@ -678,19 +722,21 @@ function AssessmentQuestion({
                   variant="outline"
                   disabled={disabled}
                   onClick={() => onChange([...answerArray, token])}
-                >{token}</Button>
+                >{showPinyin ? token : hideCourseAssessmentPinyin(token)}</Button>
               ))}
             </div>
           )}
           {showResults && showAnswers && payload.orderedTokens.length > 0 && (
-            <p className="text-sm text-emerald-700 dark:text-emerald-300">Đáp án: {payload.orderedTokens.join(" ")}</p>
+            <p className="text-sm text-emerald-700 dark:text-emerald-300">
+              Đáp án: {payload.orderedTokens.map((token) => showPinyin ? token : hideCourseAssessmentPinyin(token)).join(" ")}
+            </p>
           )}
         </div>
       )}
 
       {["TRANSLATION_ZH_VI", "TRANSLATION_VI_ZH", "PINYIN_FILL", "ESSAY"].includes(question.type) && (
         <div className="space-y-2">
-          {question.type === "PINYIN_FILL" && payload.pinyinHint && (
+          {showPinyin && question.type === "PINYIN_FILL" && payload.pinyinHint && (
             <p className="text-sm text-muted-foreground">Pinyin gợi ý: {payload.pinyinHint}</p>
           )}
           <textarea
@@ -708,7 +754,9 @@ function AssessmentQuestion({
           )}
           {showResults && showAnswers && question.type !== "ESSAY" && (
             <p className="text-sm text-emerald-700 dark:text-emerald-300">
-              Đáp án tham khảo: {payload.answerKey || payload.acceptedAnswers.join(" / ") || "Giáo viên sẽ chấm câu này."}
+              Đáp án tham khảo: {showPinyin
+                ? payload.answerKey || payload.acceptedAnswers.join(" / ") || "Giáo viên sẽ chấm câu này."
+                : hideCourseAssessmentPinyin(payload.answerKey || payload.acceptedAnswers.join(" / ") || "Giáo viên sẽ chấm câu này.")}
             </p>
           )}
         </div>
@@ -716,7 +764,8 @@ function AssessmentQuestion({
 
       {showResults && showExplanations && question.explanation && (
         <p className="rounded-md bg-muted/40 p-3 text-sm leading-6">
-          <span className="font-medium">Giải thích: </span>{question.explanation}
+          <span className="font-medium">Giải thích: </span>
+          {showPinyin ? question.explanation : hideCourseAssessmentPinyin(question.explanation)}
         </p>
       )}
 
@@ -727,7 +776,8 @@ function AssessmentQuestion({
           )}
           {question.teacherGrade.feedback && (
             <p className={question.teacherGrade.score !== null ? "mt-1 whitespace-pre-wrap" : "whitespace-pre-wrap"}>
-              <span className="font-medium">Nhận xét của giáo viên: </span>{question.teacherGrade.feedback}
+              <span className="font-medium">Nhận xét của giáo viên: </span>
+              {showPinyin ? question.teacherGrade.feedback : hideCourseAssessmentPinyin(question.teacherGrade.feedback)}
             </p>
           )}
         </div>
