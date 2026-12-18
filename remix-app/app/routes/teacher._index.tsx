@@ -1311,6 +1311,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
         assessments: courseAssessments.map((assessment, index) => {
           const attempts = assessmentAttemptsByUserAssessment.get(`${enrollment.userId}:${assessment.id}`) ?? [];
           const latest = attempts[0];
+          const pendingAttempt = attempts.find((attempt) => (
+            attempt.status === "SUBMITTED" && attempt.pendingManualCount > 0
+          ));
           return {
             id: assessment.id,
             label: `Đề kiểm tra ${index + 1}`,
@@ -1329,9 +1332,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
               startedAt: latest.startedAt.toISOString(),
               submittedAt: latest.submittedAt?.toISOString() ?? null,
             } : null,
-            targetAttemptId: attempts.find((attempt) => (
-              attempt.status === "SUBMITTED" && attempt.pendingManualCount > 0
-            ))?.id ?? latest?.id ?? null,
+            pendingAttemptId: pendingAttempt?.id ?? null,
+            pendingAttemptNumber: pendingAttempt?.attemptNumber ?? null,
+            targetAttemptId: pendingAttempt?.id ?? latest?.id ?? null,
           };
         }),
       };
@@ -3152,7 +3155,7 @@ export default function TeacherIndex() {
                                     if (item.kind === "assessment") {
                                       const assessment = student.assessments.find((entry) => entry.id === item.id);
                                       const latest = assessment?.latest;
-                                      const isPending = latest?.status === "SUBMITTED" && latest.pendingManualCount > 0;
+                                      const isPending = Boolean(assessment?.pendingAttemptId);
                                       const status = !latest
                                         ? "Chưa làm"
                                         : isPending
@@ -3170,14 +3173,31 @@ export default function TeacherIndex() {
                                           ) : latest ? (
                                             <button
                                               type="button"
-                                              onClick={() => navigate(
-                                                `/teacher/courses/${selectedClass.courseId}/progress/assessments/${item.id}?classId=${encodeURIComponent(selectedClass.id)}${targetAttemptId ? `&attemptId=${encodeURIComponent(targetAttemptId)}` : ""}`,
-                                              )}
+                                              aria-haspopup={isPending && targetAttemptId ? "dialog" : undefined}
+                                              onClick={() => {
+                                                if (isPending && targetAttemptId) {
+                                                  openAssessmentGradingAttempt(
+                                                    selectedClass.id,
+                                                    selectedClass.courseId,
+                                                    item.id,
+                                                    student.student.id,
+                                                    targetAttemptId,
+                                                  );
+                                                  return;
+                                                }
+                                                navigate(
+                                                  `/teacher/courses/${selectedClass.courseId}/progress/assessments/${item.id}?classId=${encodeURIComponent(selectedClass.id)}${targetAttemptId ? `&attemptId=${encodeURIComponent(targetAttemptId)}` : ""}`,
+                                                );
+                                              }}
                                               title={`${item.title}: ${status}${assessment?.attemptCount ? ` · ${assessment.attemptCount} lượt làm` : ""}`}
                                               className={`min-w-16 rounded-md px-1.5 py-2 text-xs font-semibold ${isPending ? "bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-200" : lessonProgressTone(latest.percentage ?? 0)}`}
                                             >
                                               <span className="block">{status}</span>
-                                              {assessment?.attemptCount ? <span className="block text-[10px] font-normal">Lần {latest.attemptNumber}</span> : null}
+                                              {assessment?.attemptCount ? (
+                                                <span className="block text-[10px] font-normal">
+                                                  Lần {assessment.pendingAttemptNumber ?? latest.attemptNumber}
+                                                </span>
+                                              ) : null}
                                             </button>
                                           ) : (
                                             <span className="inline-flex min-w-16 justify-center rounded-md px-1.5 py-2 text-xs font-semibold text-muted-foreground">—</span>
