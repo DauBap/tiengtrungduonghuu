@@ -577,7 +577,6 @@ function AssessmentQuestion({
   const isChoice = ["SINGLE_CHOICE", "TRUE_FALSE", "LISTENING"].includes(question.type);
   const isMultiple = question.type === "MULTIPLE_CHOICE";
   const hasCorrectChoice = payload.options.some((option) => option.isCorrect);
-  const promptIsAboutPinyin = /pinyin|phiên âm/i.test(question.prompt);
   const usedTokenCounts = new Map<string, number>();
   answerArray.forEach((token) => usedTokenCounts.set(token, (usedTokenCounts.get(token) ?? 0) + 1));
   const displayedTokenCounts = new Map<string, number>();
@@ -594,15 +593,6 @@ function AssessmentQuestion({
     if (option.isCorrect) return "correct";
     if (selected) return "incorrect";
     return "default";
-  };
-  const displayedOptionContent = (content: string) => {
-    if (showPinyin) return content;
-    const optionLabel = content.match(/^([A-Z][.)、]\s*)/i)?.[0];
-    if (promptIsAboutPinyin && optionLabel) {
-      const optionText = content.slice(optionLabel.length);
-      if (!hideCourseAssessmentPinyin(optionText, { hideStandalonePinyin: true })) return optionLabel;
-    }
-    return hideCourseAssessmentPinyin(content);
   };
   const displayedPrompt = formatCourseAssessmentQuestionPrompt(question.prompt, questionNumber);
 
@@ -654,7 +644,7 @@ function AssessmentQuestion({
                   }}
                   className="mt-0.5 accent-primary"
                 />
-                <span className="flex-1">{displayedOptionContent(option.content)}</span>
+                <span className="flex-1">{option.content}</span>
                 {status === "correct" && <Check className="h-4 w-4 shrink-0 text-emerald-600" aria-label="Đáp án đúng" />}
                 {status === "incorrect" && <X className="h-4 w-4 shrink-0 text-destructive" aria-label="Lựa chọn chưa đúng" />}
               </label>
@@ -670,17 +660,16 @@ function AssessmentQuestion({
         <div className="space-y-3">
           <div className="flex min-h-11 flex-wrap gap-2 rounded-md border border-dashed p-2" aria-label="Các từ đã chọn theo thứ tự">
             {answerArray.map((token, index) => {
-              const displayedToken = showPinyin ? token : hideCourseAssessmentPinyin(token);
               return (
                 <div key={`${question.id}-selected-${index}`} className="flex items-center gap-1 rounded bg-muted px-2 py-1 text-sm">
-                  <span>{displayedToken}</span>
+                  <span>{token}</span>
                   {!showResults && (
                     <>
                       <button
                         type="button"
                         className="rounded p-1 text-muted-foreground hover:bg-background disabled:opacity-40"
                         disabled={disabled || index === 0}
-                        aria-label={`Di chuyển ${displayedToken} lên`}
+                        aria-label={`Di chuyển ${token} lên`}
                         onClick={() => {
                           const next = [...answerArray];
                           [next[index - 1], next[index]] = [next[index], next[index - 1]];
@@ -691,7 +680,7 @@ function AssessmentQuestion({
                         type="button"
                         className="rounded p-1 text-muted-foreground hover:bg-background disabled:opacity-40"
                         disabled={disabled || index === answerArray.length - 1}
-                        aria-label={`Di chuyển ${displayedToken} xuống`}
+                        aria-label={`Di chuyển ${token} xuống`}
                         onClick={() => {
                           const next = [...answerArray];
                           [next[index + 1], next[index]] = [next[index], next[index + 1]];
@@ -702,7 +691,7 @@ function AssessmentQuestion({
                         type="button"
                         className="rounded p-1 text-muted-foreground hover:bg-background"
                         disabled={disabled}
-                        aria-label={`Bỏ ${displayedToken}`}
+                        aria-label={`Bỏ ${token}`}
                         onClick={() => onChange(answerArray.filter((_, itemIndex) => itemIndex !== index))}
                       ><X className="h-3.5 w-3.5" /></button>
                     </>
@@ -722,13 +711,13 @@ function AssessmentQuestion({
                   variant="outline"
                   disabled={disabled}
                   onClick={() => onChange([...answerArray, token])}
-                >{showPinyin ? token : hideCourseAssessmentPinyin(token)}</Button>
+                >{token}</Button>
               ))}
             </div>
           )}
           {showResults && showAnswers && payload.orderedTokens.length > 0 && (
             <p className="text-sm text-emerald-700 dark:text-emerald-300">
-              Đáp án: {payload.orderedTokens.map((token) => showPinyin ? token : hideCourseAssessmentPinyin(token)).join(" ")}
+              Đáp án: {payload.orderedTokens.join(" ")}
             </p>
           )}
         </div>
@@ -754,9 +743,7 @@ function AssessmentQuestion({
           )}
           {showResults && showAnswers && question.type !== "ESSAY" && (
             <p className="text-sm text-emerald-700 dark:text-emerald-300">
-              Đáp án tham khảo: {showPinyin
-                ? payload.answerKey || payload.acceptedAnswers.join(" / ") || "Giáo viên sẽ chấm câu này."
-                : hideCourseAssessmentPinyin(payload.answerKey || payload.acceptedAnswers.join(" / ") || "Giáo viên sẽ chấm câu này.")}
+              Đáp án tham khảo: {payload.answerKey || payload.acceptedAnswers.join(" / ") || "Giáo viên sẽ chấm câu này."}
             </p>
           )}
         </div>
@@ -765,7 +752,7 @@ function AssessmentQuestion({
       {showResults && showExplanations && question.explanation && (
         <p className="rounded-md bg-muted/40 p-3 text-sm leading-6">
           <span className="font-medium">Giải thích: </span>
-          {showPinyin ? question.explanation : hideCourseAssessmentPinyin(question.explanation)}
+          {question.explanation}
         </p>
       )}
 
@@ -777,7 +764,7 @@ function AssessmentQuestion({
           {question.teacherGrade.feedback && (
             <p className={question.teacherGrade.score !== null ? "mt-1 whitespace-pre-wrap" : "whitespace-pre-wrap"}>
               <span className="font-medium">Nhận xét của giáo viên: </span>
-              {showPinyin ? question.teacherGrade.feedback : hideCourseAssessmentPinyin(question.teacherGrade.feedback)}
+              {question.teacherGrade.feedback}
             </p>
           )}
         </div>
