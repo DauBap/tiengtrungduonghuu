@@ -1363,22 +1363,36 @@ export async function loader({ request }: LoaderFunctionArgs) {
     const pendingAssessmentsById = new Map<string, {
       assessmentId: string;
       title: string;
-      count: number;
-      attemptId: string;
+      attempts: {
+        attemptId: string;
+        userId: string;
+        studentName: string;
+        attemptNumber: number;
+        pendingManualCount: number;
+        submittedAt: string | null;
+      }[];
     }>();
     for (const attempt of assessmentAttempts) {
       if (attempt.status !== "SUBMITTED" || attempt.pendingManualCount < 1) continue;
       const assessment = courseAssessments.find((item) => item.id === attempt.assessmentId);
-      if (!assessment) continue;
+      const enrollment = enrollmentsByUserId.get(attempt.userId);
+      if (!assessment || !enrollment) continue;
+      const pendingAttempt = {
+        attemptId: attempt.id,
+        userId: attempt.userId,
+        studentName: enrollment.user.name ?? enrollment.user.email,
+        attemptNumber: attempt.attemptNumber,
+        pendingManualCount: attempt.pendingManualCount,
+        submittedAt: attempt.submittedAt?.toISOString() ?? null,
+      };
       const pending = pendingAssessmentsById.get(assessment.id);
       if (pending) {
-        pending.count += 1;
+        pending.attempts.push(pendingAttempt);
       } else {
         pendingAssessmentsById.set(assessment.id, {
           assessmentId: assessment.id,
           title: assessment.title,
-          count: 1,
-          attemptId: attempt.id,
+          attempts: [pendingAttempt],
         });
       }
     }
@@ -1410,7 +1424,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
         && submission.lesson.courseId === cls.courseId
         && cls.enrollments.some((enrollment) => enrollment.userId === submission.student.id)
       ),
-      pendingAssessmentAttempts: [...pendingAssessmentsById.values()],
+      pendingAssessmentAttempts: [...pendingAssessmentsById.values()].map((assessment) => ({
+        ...assessment,
+        count: assessment.attempts.length,
+      })),
       studentSummary,
       activityData,
     };
@@ -1799,6 +1816,7 @@ export default function TeacherIndex() {
   const [selectedLessonScriptId, setSelectedLessonScriptId] = useState<string | null>(null);
   const [pendingGrammarClassId, setPendingGrammarClassId] = useState<string | null>(null);
   const [pendingReviewClassId, setPendingReviewClassId] = useState<string | null>(null);
+  const [pendingAssessmentDialog, setPendingAssessmentDialog] = useState<{ classId: string; assessmentId: string } | null>(null);
   const [isLeaderboardOpen, setIsLeaderboardOpen] = useState(false);
   const [selectedLeaderboardClassId, setSelectedLeaderboardClassId] = useState<string | null>(null);
   const [unsavedReviewCloseTarget, setUnsavedReviewCloseTarget] = useState<"queue" | "progress" | null>(null);
@@ -1831,6 +1849,10 @@ export default function TeacherIndex() {
   const selectedClass = classSummaries.find((cls) => cls.id === selectedClassId) ?? classSummaries[0];
   const pendingGrammarClass = classSummaries.find((cls) => cls.id === pendingGrammarClassId);
   const pendingReviewClass = myClasses.find((cls) => cls.id === pendingReviewClassId);
+  const pendingAssessmentDialogClass = classSummaries.find((cls) => cls.id === pendingAssessmentDialog?.classId);
+  const pendingAssessmentDialogItem = pendingAssessmentDialogClass?.pendingAssessmentAttempts.find(
+    (assessment) => assessment.assessmentId === pendingAssessmentDialog?.assessmentId,
+  );
   const pendingClassReviews = pendingReviews.filter((attempt) => attempt.classId === pendingReviewClassId);
   const selectedLeaderboard = classLeaderboards.find((item) => item.id === selectedLeaderboardClassId)
     ?? classLeaderboards[0];
@@ -2208,6 +2230,7 @@ export default function TeacherIndex() {
     || isReminderDetailsOpen
     || pendingGrammarClass
     || pendingReviewClass
+    || pendingAssessmentDialog
     || gradingAttemptId
     || workbookGradingAttemptId
     || selectedTranslationSubmissionId
@@ -2243,7 +2266,7 @@ export default function TeacherIndex() {
   }, [location.key]);
 
   useEffect(() => {
-    if (!selectedStudentId && !selectedActivityReview && !selectedReviewProgress && !selectedMockExamProgress && !selectedLessonReview && !isReminderDetailsOpen && !pendingGrammarClassId && !pendingReviewClassId && !gradingAttemptId && !workbookGradingAttemptId && !selectedTranslationSubmissionId && !gradingComplete) return;
+    if (!selectedStudentId && !selectedActivityReview && !selectedReviewProgress && !selectedMockExamProgress && !selectedLessonReview && !isReminderDetailsOpen && !pendingGrammarClassId && !pendingReviewClassId && !pendingAssessmentDialog && !gradingAttemptId && !workbookGradingAttemptId && !selectedTranslationSubmissionId && !gradingComplete) return;
     const closeOnEscape = (event: KeyboardEvent) => {
       if (
         event.key === "Escape"
@@ -2265,6 +2288,7 @@ export default function TeacherIndex() {
         setSelectedLessonReview(null);
         setIsReminderDetailsOpen(false);
         setPendingGrammarClassId(null);
+        setPendingAssessmentDialog(null);
         setGradingAttemptId(null);
         setWorkbookGradingAttemptId(null);
         setSelectedTranslationSubmissionId(null);
@@ -2274,7 +2298,7 @@ export default function TeacherIndex() {
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [selectedStudentId, selectedActivityReview, selectedReviewProgress, selectedMockExamProgress, selectedLessonReview, isReminderDetailsOpen, pendingGrammarClassId, pendingReviewClassId, gradingAttemptId, workbookGradingAttemptId, selectedTranslationSubmissionId, gradingComplete, unsavedReviewCloseTarget, gradeSubmitFetcher.state, workbookGradeSubmitFetcher.state, TranslationGradeFetcher.state, reviewGradingFetcher.state, closePendingReviewModal, closeReviewProgress]);
+  }, [selectedStudentId, selectedActivityReview, selectedReviewProgress, selectedMockExamProgress, selectedLessonReview, isReminderDetailsOpen, pendingGrammarClassId, pendingReviewClassId, pendingAssessmentDialog, gradingAttemptId, workbookGradingAttemptId, selectedTranslationSubmissionId, gradingComplete, unsavedReviewCloseTarget, gradeSubmitFetcher.state, workbookGradeSubmitFetcher.state, TranslationGradeFetcher.state, reviewGradingFetcher.state, closePendingReviewModal, closeReviewProgress]);
 
   const gradingData = gradingFetcher.data?.attempt ? gradingFetcher.data : null;
   useEffect(() => {
@@ -2874,10 +2898,12 @@ export default function TeacherIndex() {
                               </span>
                               <Button
                                 type="button"
+                                aria-haspopup="dialog"
                                 aria-label={`Chấm ${assessment.count} lượt làm ${assessment.title} của lớp ${cls.name}`}
-                                onClick={() => navigate(
-                                  `/teacher/courses/${encodeURIComponent(cls.courseId)}/progress/assessments/${encodeURIComponent(assessment.assessmentId)}?classId=${encodeURIComponent(cls.id)}&attemptId=${encodeURIComponent(assessment.attemptId)}`,
-                                )}
+                                onClick={() => setPendingAssessmentDialog({
+                                  classId: cls.id,
+                                  assessmentId: assessment.assessmentId,
+                                })}
                                 className="h-[34px] w-36 shrink-0 justify-center px-3 text-xs"
                               >
                                 <ClipboardList className="mr-1.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -4178,6 +4204,82 @@ export default function TeacherIndex() {
                     Bắt đầu chấm từ bài 1
                   </button>
                 )}
+              </footer>
+            </section>
+          </div>
+        )}
+
+        {pendingAssessmentDialog && pendingAssessmentDialogClass && pendingAssessmentDialogItem && (
+          <div
+            className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-6"
+            role="presentation"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setPendingAssessmentDialog(null);
+            }}
+          >
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="pending-assessment-title"
+              className="flex max-h-[88vh] w-full max-w-[680px] flex-col overflow-hidden rounded-xl border bg-background shadow-2xl"
+            >
+              <div className="flex items-start justify-between gap-4 border-b px-5 py-4 sm:px-6">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-primary" />
+                    <h2 id="pending-assessment-title" className="text-lg font-bold">
+                      {pendingAssessmentDialogItem.title}
+                    </h2>
+                    <span className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                      {pendingAssessmentDialogClass.name}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[13px] text-muted-foreground">
+                    {pendingAssessmentDialogItem.count} lượt làm đang chờ chấm
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Đóng danh sách đề kiểm tra chờ chấm"
+                  onClick={() => setPendingAssessmentDialog(null)}
+                  className="shrink-0 rounded-lg p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <ul className="custom-scrollbar min-h-0 flex-1 divide-y divide-border/70 overflow-y-auto px-5 py-2 sm:px-6">
+                {pendingAssessmentDialogItem.attempts.map((attempt) => (
+                  <li key={attempt.attemptId}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPendingAssessmentDialog(null);
+                        navigate(
+                          `/teacher/courses/${encodeURIComponent(pendingAssessmentDialogClass.courseId)}/progress/assessments/${encodeURIComponent(pendingAssessmentDialogItem.assessmentId)}?classId=${encodeURIComponent(pendingAssessmentDialogClass.id)}&attemptId=${encodeURIComponent(attempt.attemptId)}`,
+                        );
+                      }}
+                      className="group flex min-h-[68px] w-full items-center justify-between gap-4 py-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13px] font-semibold text-foreground">
+                          {attempt.studentName}
+                        </span>
+                        <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                          Lượt {attempt.attemptNumber} · {attempt.pendingManualCount} câu cần chấm
+                          {attempt.submittedAt
+                            ? ` · Nộp ${new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(attempt.submittedAt))}`
+                            : ""}
+                        </span>
+                      </span>
+                      <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-primary px-3 text-xs font-semibold text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                        Chấm bài <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <footer className="border-t bg-muted/30 px-5 py-3.5 text-xs text-muted-foreground sm:px-6">
+                Chọn học viên để mở lượt làm cần chấm.
               </footer>
             </section>
           </div>
