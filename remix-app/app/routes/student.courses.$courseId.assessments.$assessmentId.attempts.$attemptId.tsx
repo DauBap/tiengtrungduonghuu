@@ -9,8 +9,8 @@ import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card";
 import { isEnrolled } from "~/lib/db.server";
 import {
+  calculateCourseAssessmentResult,
   formatCourseAssessmentQuestionPrompt,
-  gradeCourseAssessmentAnswer,
   parseCourseAssessmentAnswerResponse,
   readCourseAssessmentSnapshot,
 } from "~/lib/course-assessment";
@@ -19,6 +19,11 @@ import { requireRole } from "~/lib/session.server";
 
 type Answers = Record<string, CourseAssessmentAnswerValue>;
 type ActionData = { error?: string; saved?: boolean };
+type TeacherGrade = { score: number | null; feedback: string };
+type StudentAssessmentQuestion = CourseAssessmentSnapshotQuestion & { teacherGrade: TeacherGrade | null };
+type StudentAssessmentSection = Omit<CourseAssessmentSnapshotSection, "questions"> & {
+  questions: StudentAssessmentQuestion[];
+};
 
 function parseAnswerMap(value: unknown, questions: CourseAssessmentSnapshotQuestion[]) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -40,8 +45,19 @@ function hasAnswer(value: CourseAssessmentAnswerValue | undefined) {
   return Array.isArray(value) ? value.length > 0 : typeof value === "string" && value.trim().length > 0;
 }
 
-function roundPoints(value: number) {
-  return Math.round(value * 100) / 100;
+function readTeacherGrades(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return new Map<string, TeacherGrade>();
+  const grades = new Map<string, TeacherGrade>();
+  for (const [questionId, grade] of Object.entries(value)) {
+    if (!grade || typeof grade !== "object" || Array.isArray(grade)) continue;
+    const record = grade as Record<string, unknown>;
+    if (typeof record.score !== "number" || !Number.isFinite(record.score)) continue;
+    grades.set(questionId, {
+      score: record.score,
+      feedback: typeof record.feedback === "string" ? record.feedback : "",
+    });
+  }
+  return grades;
 }
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
@@ -66,6 +82,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         expiresAt: true,
         questionSnapshot: true,
         answers: true,
+        grades: true,
         totalPoints: true,
         earnedPoints: true,
         percentage: true,
@@ -87,28 +104,35 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const questions = snapshot.flatMap((section) => section.questions);
   const parsedAnswers = parseAnswerMap(attempt.answers, questions);
   if (!parsedAnswers.ok) throw new Response(parsedAnswers.error, { status: 500 });
+  const teacherGrades = readTeacherGrades(attempt.grades);
 
   const finished = attempt.status !== "IN_PROGRESS";
   const revealAnswers = finished && attempt.showAnswers;
-  const safeSnapshot = snapshot.map((section) => ({
+  const safeSnapshot: StudentAssessmentSection[] = snapshot.map((section) => ({
     ...section,
-    questions: section.questions.map((question) => ({
-      ...question,
-      explanation: finished && attempt.showExplanations ? question.explanation : null,
-      payload: {
-        ...question.payload,
-        options: question.payload.options.map((option) => ({
-          content: option.content,
-          isCorrect: revealAnswers && option.isCorrect,
-          order: option.order,
-        })),
-        orderedTokens: revealAnswers ? question.payload.orderedTokens : [],
-        answerKey: revealAnswers ? question.payload.answerKey : "",
-        acceptedAnswers: revealAnswers ? question.payload.acceptedAnswers : [],
-        transcript: revealAnswers ? question.payload.transcript : "",
-        rubric: "",
-      },
-    })),
+    questions: section.questions.map((question) => {
+      const teacherGrade = attempt.status === "GRADED" ? teacherGrades.get(question.id) : undefined;
+      return {
+        ...question,
+        teacherGrade: teacherGrade && (attempt.showScore || teacherGrade.feedback)
+          ? { ...teacherGrade, score: attempt.showScore ? teacherGrade.score : null }
+          : null,
+        explanation: finished && attempt.showExplanations ? question.explanation : null,
+        payload: {
+          ...question.payload,
+          options: question.payload.options.map((option) => ({
+            content: option.content,
+            isCorrect: revealAnswers && option.isCorrect,
+            order: option.order,
+          })),
+          orderedTokens: revealAnswers ? question.payload.orderedTokens : [],
+          answerKey: revealAnswers ? question.payload.answerKey : "",
+          acceptedAnswers: revealAnswers ? question.payload.acceptedAnswers : [],
+          transcript: revealAnswers ? question.payload.transcript : "",
+          rubric: "",
+        },
+      };
+    }),
   }));
 
   return {
@@ -199,34 +223,18 @@ export async function action({ request, params }: ActionFunctionArgs): Promise<A
     return { error: "Vui lòng trả lời tất cả câu hỏi bắt buộc trước khi nộp bài." };
   }
 
-  let totalPoints = 0;
-  let earnedPoints = 0;
-  let pendingManualCount = 0;
-  for (const question of questions) {
-    totalPoints += question.points;
-    const response = parsedAnswers.data[question.id] ?? "";
-    if (!hasAnswer(response)) continue;
-    const grade = gradeCourseAssessmentAnswer(question.type, question.payload, response, question.points);
-    if (grade.isGraded && grade.score !== null) earnedPoints += grade.score;
-    else pendingManualCount += 1;
-  }
-  totalPoints = roundPoints(totalPoints);
-  earnedPoints = roundPoints(earnedPoints);
-  const percentage = pendingManualCount === 0 && totalPoints > 0
-    ? roundPoints((earnedPoints / totalPoints) * 100)
-    : null;
-  const passed = percentage === null ? null : percentage >= attempt.passScore;
+  const result = calculateCourseAssessmentResult(questions, parsedAnswers.data, {}, attempt.passScore);
   const updated = await prisma.courseAssessmentAttempt.updateMany({
     where: { id: attempt.id, userId: user.id, status: "IN_PROGRESS" },
     data: {
-      status: pendingManualCount > 0 ? "SUBMITTED" : "GRADED",
+      status: result.pendingManualCount > 0 ? "SUBMITTED" : "GRADED",
       answers: parsedAnswers.data as Prisma.InputJsonValue,
       submittedAt: now,
-      totalPoints,
-      earnedPoints,
-      percentage,
-      passed,
-      pendingManualCount,
+      totalPoints: result.totalPoints,
+      earnedPoints: result.earnedPoints,
+      percentage: result.percentage,
+      passed: result.passed,
+      pendingManualCount: result.pendingManualCount,
     },
   });
   if (updated.count !== 1) {
@@ -324,7 +332,9 @@ export default function StudentCourseAssessmentAttempt() {
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">{data.assessment.title}</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Lượt làm {data.attempt.attemptNumber} · {finished ? "Đã nộp" : "Đang làm"}
+              Lượt làm {data.attempt.attemptNumber} · {
+                data.attempt.status === "GRADED" ? "Đã chấm" : finished ? "Đã nộp" : "Đang làm"
+              }
             </p>
           </div>
           {isInProgress && remainingSeconds !== null && (
@@ -476,7 +486,7 @@ function AssessmentSection({
   showAnswers,
   showExplanations,
 }: {
-  section: CourseAssessmentSnapshotSection;
+  section: StudentAssessmentSection;
   sectionIndex: number;
   firstQuestionNumber: number;
   answers: Answers;
@@ -526,7 +536,7 @@ function AssessmentQuestion({
   showAnswers,
   showExplanations,
 }: {
-  question: CourseAssessmentSnapshotQuestion;
+  question: StudentAssessmentQuestion;
   questionNumber: number;
   answer: CourseAssessmentAnswerValue | undefined;
   onChange: (value: CourseAssessmentAnswerValue) => void;
@@ -708,6 +718,19 @@ function AssessmentQuestion({
         <p className="rounded-md bg-muted/40 p-3 text-sm leading-6">
           <span className="font-medium">Giải thích: </span>{question.explanation}
         </p>
+      )}
+
+      {showResults && question.teacherGrade && (
+        <div className="rounded-md border bg-primary/5 p-3 text-sm leading-6">
+          {question.teacherGrade.score !== null && (
+            <p className="font-medium">Điểm giáo viên: {question.teacherGrade.score}/{question.points}</p>
+          )}
+          {question.teacherGrade.feedback && (
+            <p className={question.teacherGrade.score !== null ? "mt-1 whitespace-pre-wrap" : "whitespace-pre-wrap"}>
+              <span className="font-medium">Nhận xét của giáo viên: </span>{question.teacherGrade.feedback}
+            </p>
+          )}
+        </div>
       )}
     </fieldset>
   );

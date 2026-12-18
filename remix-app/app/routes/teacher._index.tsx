@@ -319,7 +319,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
 
   const courseIds = [...new Set(myClasses.map((cls) => cls.courseId))];
-  const [lessonCounts, lessonsByCourse, reviewSetsByCourse, mockExamsByCourse] = await Promise.all([
+  const [lessonCounts, lessonsByCourse, reviewSetsByCourse, mockExamsByCourse, assessmentsByCourse] = await Promise.all([
     Promise.all(courseIds.map(async (courseId) => [courseId, await prisma.lesson.count({ where: { courseId } })] as const)),
     Promise.all(courseIds.map(async (courseId) => {
       const lessons = await prisma.lesson.findMany({
@@ -369,11 +369,25 @@ export async function loader({ request }: LoaderFunctionArgs) {
       });
       return [courseId, mockExams] as const;
     })),
+    Promise.all(courseIds.map(async (courseId) => {
+      const assessments = await prisma.courseAssessment.findMany({
+        where: { courseId, status: "PUBLISHED" },
+        select: {
+          id: true,
+          title: true,
+          order: true,
+          sections: { select: { _count: { select: { questions: true } } } },
+        },
+        orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+      });
+      return [courseId, assessments] as const;
+    })),
   ]);
   const lessonCountByCourse = new Map(lessonCounts);
   const lessonMapByCourse = new Map(lessonsByCourse);
   const reviewSetMapByCourse = new Map(reviewSetsByCourse);
   const mockExamMapByCourse = new Map(mockExamsByCourse);
+  const assessmentMapByCourse = new Map(assessmentsByCourse);
   const totalLessons = myCourses.reduce((sum, course) => sum + (lessonCountByCourse.get(course.id) ?? 0), 0);
   const totalStudents = myClasses.reduce((sum, cls) => sum + cls.enrollments.length, 0);
 
@@ -493,11 +507,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
     const courseLessons = lessonMapByCourse.get(cls.courseId) ?? [];
     const courseReviewSets = reviewSetMapByCourse.get(cls.courseId) ?? [];
     const courseMockExams = mockExamMapByCourse.get(cls.courseId) ?? [];
+    const courseAssessments = assessmentMapByCourse.get(cls.courseId) ?? [];
     const lessonIds = courseLessons.map((lesson) => lesson.id);
     const reviewSetIds = courseReviewSets.map((reviewSet) => reviewSet.id);
     const mockExamIds = courseMockExams.map((mockExam) => mockExam.id);
+    const assessmentIds = courseAssessments.map((assessment) => assessment.id);
     const userIds = cls.enrollments.map((enrollment) => enrollment.userId);
-    const [progressRows, lessonAudioScripts, pronunciationAssessments, lessonAttempts, phoneticsSections, phoneticsAttempts, grammarAttempts, grammarAutoAttempts, grammarQuestionRows, reviewAttempts, mockExamAttempts, workbookPendingAttempts, vocabularyTestAttempts] = (lessonIds.length > 0 || reviewSetIds.length > 0 || mockExamIds.length > 0) && userIds.length > 0
+    const [progressRows, lessonAudioScripts, pronunciationAssessments, lessonAttempts, phoneticsSections, phoneticsAttempts, grammarAttempts, grammarAutoAttempts, grammarQuestionRows, reviewAttempts, mockExamAttempts, workbookPendingAttempts, vocabularyTestAttempts, assessmentAttempts] = (lessonIds.length > 0 || reviewSetIds.length > 0 || mockExamIds.length > 0 || assessmentIds.length > 0) && userIds.length > 0
       ? await Promise.all([
           lessonIds.length > 0 ? prisma.lessonTabProgress.findMany({
             where: {
@@ -706,8 +722,29 @@ export async function loader({ request }: LoaderFunctionArgs) {
               details: true,
             },
           }) : Promise.resolve([]),
+          assessmentIds.length > 0 ? prisma.courseAssessmentAttempt.findMany({
+            where: {
+              assessmentId: { in: assessmentIds },
+              userId: { in: userIds },
+            },
+            select: {
+              id: true,
+              userId: true,
+              assessmentId: true,
+              attemptNumber: true,
+              status: true,
+              pendingManualCount: true,
+              percentage: true,
+              passed: true,
+              totalPoints: true,
+              earnedPoints: true,
+              startedAt: true,
+              submittedAt: true,
+            },
+            orderBy: [{ startedAt: "desc" }, { attemptNumber: "desc" }],
+          }) : Promise.resolve([]),
         ])
-      : [[], [], [], [], [], [], [], [], [], [], [], [], []];
+      : [[], [], [], [], [], [], [], [], [], [], [], [], [], []];
 
     const enrollmentsByUserId = new Map(cls.enrollments.map((enrollment) => [enrollment.userId, enrollment]));
     const lessonsById = new Map(courseLessons.map((lesson) => [lesson.id, lesson]));
@@ -906,6 +943,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
       const key = `${attempt.userId}:${attempt.mockExamId}`;
       if (!mockExamProgressByKey.has(key)) mockExamProgressByKey.set(key, attempt);
     }
+    const assessmentAttemptsByUserAssessment = new Map<string, (typeof assessmentAttempts)[number][]>();
+    for (const attempt of assessmentAttempts) {
+      const key = `${attempt.userId}:${attempt.assessmentId}`;
+      const attemptsForStudent = assessmentAttemptsByUserAssessment.get(key) ?? [];
+      attemptsForStudent.push(attempt);
+      assessmentAttemptsByUserAssessment.set(key, attemptsForStudent);
+    }
     const lessons = courseLessons.map((lesson, index) => ({
       id: lesson.id,
       order: lesson.order,
@@ -944,6 +988,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
         title: mockExam.title,
         questionCount: mockExam.sections.reduce((total, section) => total + section._count.questions, 0),
       })),
+      ...courseAssessments.map((assessment, index) => ({
+        kind: "assessment" as const,
+        id: assessment.id,
+        label: `Đề kiểm tra ${index + 1}`,
+        title: assessment.title,
+        questionCount: assessment.sections.reduce((total, section) => total + section._count.questions, 0),
+      })),
     ];
     const grammarProgressByUserLesson = new Map<string, ReturnType<typeof getGrammarActivityProgress>>();
     const activityData = cls.enrollments.map((enrollment) => {
@@ -964,7 +1015,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
           const activityAt = attempt.submittedAt ?? attempt.startedAt;
           return !latest || activityAt > latest ? activityAt : latest;
         }, null);
-      const activityDates = [lastActivityAt, lastReviewActivityAt, lastMockExamActivityAt]
+      const lastAssessmentActivityAt = assessmentAttempts
+        .filter((attempt) => attempt.userId === enrollment.userId)
+        .reduce<Date | null>((latest, attempt) => {
+          const activityAt = attempt.submittedAt ?? attempt.startedAt;
+          return !latest || activityAt > latest ? activityAt : latest;
+        }, null);
+      const activityDates = [lastActivityAt, lastReviewActivityAt, lastMockExamActivityAt, lastAssessmentActivityAt]
         .filter((date): date is Date => date !== null);
       const latestActivityAt = activityDates.length > 0
         ? activityDates.reduce((latest, date) => date > latest ? date : latest)
@@ -1243,6 +1300,32 @@ export async function loader({ request }: LoaderFunctionArgs) {
             } : null,
           };
         }),
+        assessments: courseAssessments.map((assessment, index) => {
+          const attempts = assessmentAttemptsByUserAssessment.get(`${enrollment.userId}:${assessment.id}`) ?? [];
+          const latest = attempts[0];
+          return {
+            id: assessment.id,
+            label: `Đề kiểm tra ${index + 1}`,
+            title: assessment.title,
+            questionCount: assessment.sections.reduce((total, section) => total + section._count.questions, 0),
+            attemptCount: attempts.length,
+            latest: latest ? {
+              id: latest.id,
+              status: latest.status,
+              pendingManualCount: latest.pendingManualCount,
+              percentage: latest.percentage,
+              passed: latest.passed,
+              attemptNumber: latest.attemptNumber,
+              totalPoints: latest.totalPoints,
+              earnedPoints: latest.earnedPoints,
+              startedAt: latest.startedAt.toISOString(),
+              submittedAt: latest.submittedAt?.toISOString() ?? null,
+            } : null,
+            targetAttemptId: attempts.find((attempt) => (
+              attempt.status === "SUBMITTED" && attempt.pendingManualCount > 0
+            ))?.id ?? latest?.id ?? null,
+          };
+        }),
       };
     });
 
@@ -1277,6 +1360,28 @@ export async function loader({ request }: LoaderFunctionArgs) {
     const latestProgress = progressRows
       .filter((row) => row.lastAttemptAt || row.updatedAt)
       .sort((a, b) => (b.lastAttemptAt ?? b.updatedAt).getTime() - (a.lastAttemptAt ?? a.updatedAt).getTime())[0];
+    const pendingAssessmentsById = new Map<string, {
+      assessmentId: string;
+      title: string;
+      count: number;
+      attemptId: string;
+    }>();
+    for (const attempt of assessmentAttempts) {
+      if (attempt.status !== "SUBMITTED" || attempt.pendingManualCount < 1) continue;
+      const assessment = courseAssessments.find((item) => item.id === attempt.assessmentId);
+      if (!assessment) continue;
+      const pending = pendingAssessmentsById.get(assessment.id);
+      if (pending) {
+        pending.count += 1;
+      } else {
+        pendingAssessmentsById.set(assessment.id, {
+          assessmentId: assessment.id,
+          title: assessment.title,
+          count: 1,
+          attemptId: attempt.id,
+        });
+      }
+    }
 
     return {
       ...cls,
@@ -1305,6 +1410,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
         && submission.lesson.courseId === cls.courseId
         && cls.enrollments.some((enrollment) => enrollment.userId === submission.student.id)
       ),
+      pendingAssessmentAttempts: [...pendingAssessmentsById.values()],
       studentSummary,
       activityData,
     };
@@ -2120,6 +2226,7 @@ export default function TeacherIndex() {
     cls.pendingGrammarAttempts.length > 0
     || cls.pendingTranslationSubmissions.length > 0
     || cls.pendingWorkbookAttempts.length > 0
+    || cls.pendingAssessmentAttempts.length > 0
     || pendingReviewClassIds.has(cls.id),
   );
   const pendingGradingCount = classSummaries.reduce((total, cls) =>
@@ -2127,6 +2234,7 @@ export default function TeacherIndex() {
     + cls.pendingGrammarAttempts.length
     + cls.pendingTranslationSubmissions.length
     + cls.pendingWorkbookAttempts.length
+    + cls.pendingAssessmentAttempts.reduce((count, item) => count + item.count, 0)
     + pendingReviews.filter((attempt) => attempt.classId === cls.id).length,
   0);
 
@@ -2687,6 +2795,7 @@ export default function TeacherIndex() {
                       + cls.pendingTranslationSubmissions.length
                       + cls.pendingWorkbookAttempts.length;
                     const classPendingReviews = pendingReviews.filter((attempt) => attempt.classId === cls.id);
+                    const classPendingAssessments = cls.pendingAssessmentAttempts;
                     return (
                       <article
                         key={cls.id}
@@ -2735,7 +2844,7 @@ export default function TeacherIndex() {
                                 <ClipboardList className="mr-1.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                                 <span className="truncate">Cần chấm {pendingCount} bài</span>
                               </Button>
-                            ) : classPendingReviews.length === 0 ? (
+                            ) : classPendingReviews.length === 0 && classPendingAssessments.length === 0 ? (
                               <span className="inline-flex h-[34px] items-center gap-1.5 rounded-lg border border-emerald-200/80 bg-emerald-50 px-3 text-xs font-medium text-emerald-700">
                                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                                 Đã chấm hết bài
@@ -2758,6 +2867,24 @@ export default function TeacherIndex() {
                               </Button>
                             </div>
                           )}
+                          {classPendingAssessments.map((assessment) => (
+                            <div key={assessment.assessmentId} className="flex min-h-[34px] items-center justify-between gap-2">
+                              <span className="min-w-0 truncate text-xs font-medium text-muted-foreground" title={assessment.title}>
+                                {assessment.title}
+                              </span>
+                              <Button
+                                type="button"
+                                aria-label={`Chấm ${assessment.count} lượt làm ${assessment.title} của lớp ${cls.name}`}
+                                onClick={() => navigate(
+                                  `/teacher/courses/${encodeURIComponent(cls.courseId)}/progress/assessments/${encodeURIComponent(assessment.assessmentId)}?classId=${encodeURIComponent(cls.id)}&attemptId=${encodeURIComponent(assessment.attemptId)}`,
+                                )}
+                                className="h-[34px] w-36 shrink-0 justify-center px-3 text-xs"
+                              >
+                                <ClipboardList className="mr-1.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                <span className="truncate">Chấm {assessment.count} lượt</span>
+                              </Button>
+                            </div>
+                          ))}
                         </div>
                       </article>
                     );
@@ -2818,7 +2945,7 @@ export default function TeacherIndex() {
                             <tr>
                               <th scope="col" className="sticky left-0 z-10 min-w-44 bg-muted/95 px-3 py-3 font-medium">Học viên</th>
                               {selectedClass.courseItems.map((item) => (
-                                <th scope="col" key={`${item.kind}:${item.id}`} className={`px-1 py-2 text-center font-medium ${item.kind === "mockExam" ? "min-w-20" : "min-w-16"}`}>
+                                <th scope="col" key={`${item.kind}:${item.id}`} className={`px-1 py-2 text-center font-medium ${item.kind === "mockExam" || item.kind === "assessment" ? "min-w-20" : "min-w-16"}`}>
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -2829,6 +2956,10 @@ export default function TeacherIndex() {
                                       }
                                       if (item.kind === "mockExam") {
                                         navigate(`/teacher/courses/${selectedClass.courseId}/progress/mock-exams/${item.id}?classId=${encodeURIComponent(selectedClass.id)}`);
+                                        return;
+                                      }
+                                      if (item.kind === "assessment") {
+                                        navigate(`/teacher/courses/${selectedClass.courseId}/progress/assessments/${item.id}?classId=${encodeURIComponent(selectedClass.id)}`);
                                         return;
                                       }
                                       setSelectedLessonId(item.id);
@@ -2856,7 +2987,11 @@ export default function TeacherIndex() {
                                 percent: exam.latest?.percentage ?? 0,
                                 total: exam.questionCount > 0 ? 1 : 0,
                               }));
-                              const allScores = [...lessonScores, ...reviewScores, ...mockExamScores];
+                              const assessmentScores = student.assessments.map((assessment) => ({
+                                percent: assessment.latest?.percentage ?? 0,
+                                total: assessment.questionCount > 0 && assessment.latest?.percentage != null ? 1 : 0,
+                              }));
+                              const allScores = [...lessonScores, ...reviewScores, ...mockExamScores, ...assessmentScores];
                               const total = allScores.reduce((sum, item) => sum + (item.total ? item.percent : 0), 0);
                               const totalAvailable = allScores.filter((item) => item.total > 0).length;
                               const average = totalAvailable ? Math.round(total / totalAvailable) : 0;
@@ -2930,6 +3065,42 @@ export default function TeacherIndex() {
                                         </td>
                                       );
                                     }
+                                    if (item.kind === "assessment") {
+                                      const assessment = student.assessments.find((entry) => entry.id === item.id);
+                                      const latest = assessment?.latest;
+                                      const isPending = latest?.status === "SUBMITTED" && latest.pendingManualCount > 0;
+                                      const status = !latest
+                                        ? "Chưa làm"
+                                        : isPending
+                                          ? "Chờ chấm"
+                                          : latest.status === "IN_PROGRESS"
+                                            ? "Đang làm"
+                                            : latest.percentage != null
+                                              ? `${Math.round(latest.percentage)}%`
+                                              : "Đã nộp";
+                                      const targetAttemptId = assessment?.targetAttemptId;
+                                      return (
+                                        <td key={`assessment:${item.id}`} className="border-t px-1 py-2 text-center">
+                                          {item.questionCount === 0 ? (
+                                            <span className="text-muted-foreground">—</span>
+                                          ) : latest ? (
+                                            <button
+                                              type="button"
+                                              onClick={() => navigate(
+                                                `/teacher/courses/${selectedClass.courseId}/progress/assessments/${item.id}?classId=${encodeURIComponent(selectedClass.id)}${targetAttemptId ? `&attemptId=${encodeURIComponent(targetAttemptId)}` : ""}`,
+                                              )}
+                                              title={`${item.title}: ${status}${assessment?.attemptCount ? ` · ${assessment.attemptCount} lượt làm` : ""}`}
+                                              className={`min-w-16 rounded-md px-1.5 py-2 text-xs font-semibold ${isPending ? "bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-200" : lessonProgressTone(latest.percentage ?? 0)}`}
+                                            >
+                                              <span className="block">{status}</span>
+                                              {assessment?.attemptCount ? <span className="block text-[10px] font-normal">Lần {latest.attemptNumber}</span> : null}
+                                            </button>
+                                          ) : (
+                                            <span className="inline-flex min-w-16 justify-center rounded-md px-1.5 py-2 text-xs font-semibold text-muted-foreground">—</span>
+                                          )}
+                                        </td>
+                                      );
+                                    }
                                     const lesson = student.lessons.find((entry) => entry.id === item.id);
                                     const progress = lesson ? getLessonProgress(lesson.activities) : { percent: 0, total: 0 };
                                     const hasPendingGrade = lesson?.activities.some((activity) => activity.status === "waiting") ?? false;
@@ -2979,6 +3150,15 @@ export default function TeacherIndex() {
                                     : null;
                                   return <td key={`mockExam:${item.id}`} className="px-1 py-2 text-center">{average === null ? "—" : `${average}%`}</td>;
                                 }
+                                if (item.kind === "assessment") {
+                                  const scores = selectedClass.activityData
+                                    .map((student) => student.assessments.find((assessment) => assessment.id === item.id))
+                                    .filter((assessment) => assessment?.latest?.percentage != null && item.questionCount > 0);
+                                  const average = scores.length
+                                    ? Math.round(scores.reduce((sum, assessment) => sum + (assessment?.latest?.percentage ?? 0), 0) / scores.length)
+                                    : null;
+                                  return <td key={`assessment:${item.id}`} className="px-1 py-2 text-center">{average === null ? "—" : `${average}%`}</td>;
+                                }
                                 const scores = selectedClass.activityData
                                   .map((student) => getLessonProgress(student.lessons.find((lesson) => lesson.id === item.id)?.activities ?? []))
                                   .filter((item) => item.total > 0);
@@ -3023,6 +3203,19 @@ export default function TeacherIndex() {
                                   }}
                                   className={`shrink-0 rounded-md border px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selectedMockExamId === item.id ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted"}`}
                                   title={item.title}
+                                >
+                                  {item.label}
+                                </button>
+                              );
+                            }
+                            if (item.kind === "assessment") {
+                              return (
+                                <button
+                                  key={`assessment:${item.id}`}
+                                  type="button"
+                                  onClick={() => navigate(`/teacher/courses/${selectedClass.courseId}/progress/assessments/${item.id}?classId=${encodeURIComponent(selectedClass.id)}`)}
+                                  className="shrink-0 rounded-md border px-3 py-1.5 text-sm hover:bg-muted"
+                                  title={`Mở tiến độ ${item.title}`}
                                 >
                                   {item.label}
                                 </button>

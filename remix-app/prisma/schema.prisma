@@ -1374,6 +1374,7 @@ model CourseAssessmentAttempt {
   submittedAt        DateTime?
   questionSnapshot   Json
   answers            Json                          @default("{}")
+  grades             Json                          @default("{}")
   totalPoints        Float?
   earnedPoints       Float?
   percentage         Float?

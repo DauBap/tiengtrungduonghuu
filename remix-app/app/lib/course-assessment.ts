@@ -446,3 +446,53 @@ export function gradeCourseAssessmentAnswer(
   const actual = normalizeAnswer(Array.isArray(response) ? response.join(" ") : response);
   return { score: acceptedAnswers.includes(actual) ? points : 0, isGraded: true };
 }
+
+export function calculateCourseAssessmentResult(
+  questions: readonly CourseAssessmentSnapshotQuestion[],
+  answers: Readonly<Record<string, CourseAssessmentAnswerValue>>,
+  manualScores: Readonly<Record<string, number>>,
+  passScore: number,
+) {
+  let totalPoints = 0;
+  let earnedPoints = 0;
+  let pendingManualCount = 0;
+
+  for (const question of questions) {
+    totalPoints += question.points;
+    const response = answers[question.id] ?? "";
+    const answered = Array.isArray(response) ? response.length > 0 : response.trim().length > 0;
+    const grade = gradeCourseAssessmentAnswer(question.type, question.payload, response, question.points);
+    if (grade.isGraded && grade.score !== null) {
+      earnedPoints += grade.score;
+      continue;
+    }
+    if (!answered) continue;
+
+    const manualScore = manualScores[question.id];
+    if (
+      typeof manualScore === "number"
+      && Number.isFinite(manualScore)
+      && manualScore >= 0
+      && manualScore <= question.points
+    ) {
+      earnedPoints += manualScore;
+    } else {
+      pendingManualCount += 1;
+    }
+  }
+
+  const roundPoints = (value: number) => Math.round(value * 100) / 100;
+  totalPoints = roundPoints(totalPoints);
+  earnedPoints = roundPoints(earnedPoints);
+  const percentage = pendingManualCount === 0 && totalPoints > 0
+    ? roundPoints((earnedPoints / totalPoints) * 100)
+    : null;
+
+  return {
+    totalPoints,
+    earnedPoints,
+    pendingManualCount,
+    percentage,
+    passed: percentage === null ? null : percentage >= passScore,
+  };
+}

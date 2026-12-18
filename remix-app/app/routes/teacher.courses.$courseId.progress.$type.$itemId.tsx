@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { Form, Link, useActionData, useLoaderData } from "react-router";
 import { ArrowLeft, Eye, FileCheck2, RotateCcw } from "lucide-react";
@@ -5,6 +6,12 @@ import { AppShell } from "~/components/layout/app-shell";
 import { EmptyState } from "~/components/common/empty-state";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
+import type { CourseAssessmentAnswerValue } from "~/lib/course-assessment";
+import {
+  calculateCourseAssessmentResult,
+  courseAssessmentQuestionNeedsTeacherGrading,
+  readCourseAssessmentSnapshot,
+} from "~/lib/course-assessment";
 import { getCourseById, isTeacherOfCourse } from "~/lib/db.server";
 import { isReviewAnswerCorrect } from "~/lib/review-answer";
 import { prisma } from "~/lib/prisma.server";
@@ -14,15 +21,175 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function readAssessmentAnswerMap(value: unknown): Record<string, CourseAssessmentAnswerValue> {
+  if (!isRecord(value)) return {};
+  const answers: Record<string, CourseAssessmentAnswerValue> = {};
+  for (const [questionId, answer] of Object.entries(value)) {
+    if (typeof answer === "string") answers[questionId] = answer;
+    else if (Array.isArray(answer) && answer.every((item) => typeof item === "string")) {
+      answers[questionId] = answer;
+    }
+  }
+  return answers;
+}
+
+function hasAssessmentAnswer(value: CourseAssessmentAnswerValue | undefined) {
+  return Array.isArray(value) ? value.length > 0 : typeof value === "string" && value.trim().length > 0;
+}
+
+function readAssessmentGrades(value: unknown) {
+  if (!isRecord(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([questionId, grade]) => {
+      if (!isRecord(grade) || typeof grade.score !== "number" || !Number.isFinite(grade.score)) return [];
+      return [[questionId, {
+        score: grade.score,
+        feedback: typeof grade.feedback === "string" ? grade.feedback : "",
+      }]];
+    }),
+  );
+}
+
 export async function action({ request, params }: ActionFunctionArgs) {
   const user = await requireRole(request, ["teacher"]);
   const course = await getCourseById(params.courseId!);
   if (!course) throw new Response("Không tìm thấy khóa học", { status: 404 });
-  if (params.type !== "reviews") throw new Response("Không tìm thấy nội dung tiến độ", { status: 404 });
+  if (params.type !== "reviews" && params.type !== "assessments") {
+    throw new Response("Không tìm thấy nội dung tiến độ", { status: 404 });
+  }
   if (!await isTeacherOfCourse(user.id, course.id)) throw new Response("Không có quyền truy cập", { status: 403 });
 
   const formData = await request.formData();
   const intent = formData.get("intent");
+  if (params.type === "assessments") {
+    if (intent !== "grade-course-assessment") {
+      throw new Response("Yêu cầu không hợp lệ", { status: 400 });
+    }
+    const classId = formData.get("classId");
+    const attemptId = formData.get("attemptId");
+    if (typeof classId !== "string" || typeof attemptId !== "string") {
+      throw new Response("Thiếu thông tin bài kiểm tra", { status: 400 });
+    }
+
+    const [classroom, assessment] = await Promise.all([
+      prisma.class.findFirst({
+        where: { id: classId, courseId: course.id, teacherId: user.id },
+        select: { id: true },
+      }),
+      prisma.courseAssessment.findFirst({
+        where: { id: params.itemId, courseId: course.id, status: "PUBLISHED" },
+        select: { id: true, title: true },
+      }),
+    ]);
+    if (!classroom) throw new Response("Không tìm thấy lớp học", { status: 404 });
+    if (!assessment) throw new Response("Không tìm thấy đề kiểm tra đã phát hành", { status: 404 });
+
+    const attempt = await prisma.courseAssessmentAttempt.findFirst({
+      where: { id: attemptId, assessmentId: assessment.id },
+      select: {
+        id: true,
+        userId: true,
+        status: true,
+        questionSnapshot: true,
+        answers: true,
+        grades: true,
+        passScore: true,
+        pendingManualCount: true,
+      },
+    });
+    if (!attempt) throw new Response("Không tìm thấy bài làm", { status: 404 });
+    const enrollment = await prisma.enrollment.findUnique({
+      where: { userId_courseId: { userId: attempt.userId, courseId: course.id } },
+      select: { classId: true },
+    });
+    if (enrollment?.classId !== classroom.id) throw new Response("Bài làm không thuộc lớp này", { status: 403 });
+    if (attempt.status !== "SUBMITTED" || attempt.pendingManualCount < 1) {
+      return { error: "Bài làm này không còn câu nào chờ chấm." };
+    }
+
+    const questions = readCourseAssessmentSnapshot(attempt.questionSnapshot).flatMap((section) => section.questions);
+    const answers = readAssessmentAnswerMap(attempt.answers);
+    const manualQuestions = questions.filter((question) =>
+      courseAssessmentQuestionNeedsTeacherGrading(question.type, question.payload)
+      && hasAssessmentAnswer(answers[question.id]),
+    );
+    if (manualQuestions.length !== attempt.pendingManualCount) {
+      return { error: "Danh sách câu chờ chấm không khớp với bài làm. Hãy tải lại trang trước khi chấm." };
+    }
+
+    const scores: Record<string, number> = {};
+    const submittedGrades: Array<{ questionId: string; score: number; feedback: string }> = [];
+    for (const question of manualQuestions) {
+      const rawScore = formData.get(`score-${question.id}`);
+      if (typeof rawScore !== "string" || rawScore.trim() === "") {
+        return { error: "Hãy nhập điểm cho từng câu đang chờ chấm." };
+      }
+      const score = Number(rawScore);
+      if (!Number.isFinite(score) || score < 0 || score > question.points) {
+        return { error: `Điểm câu hỏi phải nằm trong khoảng 0–${question.points}.` };
+      }
+      scores[question.id] = score;
+      const rawFeedback = formData.get(`feedback-${question.id}`);
+      submittedGrades.push({
+        questionId: question.id,
+        score,
+        feedback: typeof rawFeedback === "string" ? rawFeedback.trim().slice(0, 2000) : "",
+      });
+    }
+
+    const result = calculateCourseAssessmentResult(questions, answers, scores, attempt.passScore);
+    if (result.pendingManualCount !== 0 || result.percentage === null || result.passed === null) {
+      return { error: "Chưa thể hoàn tất chấm điểm. Hãy kiểm tra lại các câu trả lời." };
+    }
+    const gradedAt = new Date();
+    const savedGrades = {
+      ...readAssessmentGrades(attempt.grades),
+      ...Object.fromEntries(submittedGrades.map((grade) => [
+        grade.questionId,
+        {
+          score: grade.score,
+          feedback: grade.feedback,
+          teacherId: user.id,
+          gradedAt: gradedAt.toISOString(),
+        },
+      ])),
+    };
+
+    const updated = await prisma.$transaction(async (transaction) => {
+      const saved = await transaction.courseAssessmentAttempt.updateMany({
+        where: {
+          id: attempt.id,
+          status: "SUBMITTED",
+          pendingManualCount: { gt: 0 },
+        },
+        data: {
+          grades: savedGrades as Prisma.InputJsonValue,
+          totalPoints: result.totalPoints,
+          earnedPoints: result.earnedPoints,
+          percentage: result.percentage,
+          passed: result.passed,
+          pendingManualCount: 0,
+          status: "GRADED",
+        },
+      });
+      if (saved.count !== 1) return false;
+      await transaction.userNotification.create({
+        data: {
+          recipientId: attempt.userId,
+          actorId: user.id,
+          kind: "COURSE_ASSESSMENT_GRADED",
+          entityId: attempt.id,
+          title: "Đề kiểm tra đã được chấm",
+          message: `Giáo viên đã chấm đề “${assessment.title}”. Kết quả đã được cập nhật.`,
+          targetUrl: `/student/courses/${encodeURIComponent(course.id)}/assessments/${encodeURIComponent(assessment.id)}/attempts/${encodeURIComponent(attempt.id)}`,
+        },
+      });
+      return true;
+    });
+    if (!updated) return { error: "Bài làm đã được cập nhật ở nơi khác. Hãy tải lại trang." };
+    return { success: true as const, attemptId: attempt.id };
+  }
+
   if (intent !== "return-review-grades") {
     throw new Response("Yêu cầu không hợp lệ", { status: 400 });
   }
@@ -116,7 +283,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const allowed = await isTeacherOfCourse(user.id, course.id);
   if (!allowed) throw new Response("Không có quyền truy cập", { status: 403 });
-  if (params.type !== "reviews" && params.type !== "mock-exams") {
+  if (params.type !== "reviews" && params.type !== "mock-exams" && params.type !== "assessments") {
     throw new Response("Không tìm thấy nội dung tiến độ", { status: 404 });
   }
 
@@ -141,6 +308,132 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     : [];
   const studentIds = students.map(({ user: student }) => student.id);
   const courseData = { id: course.id, title: course.title };
+
+  if (params.type === "assessments") {
+    const assessment = await prisma.courseAssessment.findFirst({
+      where: { id: params.itemId, courseId: course.id },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        status: true,
+        sections: { select: { _count: { select: { questions: true } } } },
+      },
+    });
+    if (!assessment) throw new Response("Không tìm thấy đề kiểm tra", { status: 404 });
+
+    const attempts = studentIds.length === 0
+      ? []
+      : await prisma.courseAssessmentAttempt.findMany({
+          where: { assessmentId: assessment.id, userId: { in: studentIds } },
+          orderBy: [{ startedAt: "desc" }, { attemptNumber: "desc" }],
+          select: {
+            id: true,
+            userId: true,
+            attemptNumber: true,
+            status: true,
+            startedAt: true,
+            submittedAt: true,
+            questionSnapshot: true,
+            answers: true,
+            grades: true,
+            totalPoints: true,
+            earnedPoints: true,
+            percentage: true,
+            passed: true,
+            pendingManualCount: true,
+          },
+        });
+    const attemptsByStudent = new Map<string, typeof attempts>();
+    for (const attempt of attempts) {
+      const previous = attemptsByStudent.get(attempt.userId) ?? [];
+      previous.push(attempt);
+      attemptsByStudent.set(attempt.userId, previous);
+    }
+
+    return {
+      user,
+      course: courseData,
+      requestedAttemptId,
+      classes: classes.map(({ id, name }) => ({ id, name })),
+      selectedClass: selectedClass ? { id: selectedClass.id, name: selectedClass.name } : null,
+      item: {
+        id: assessment.id,
+        type: "assessments" as const,
+        title: assessment.title,
+        subtitle: assessment.description ?? "",
+        questionCount: assessment.sections.reduce((total, section) => total + section._count.questions, 0),
+        isPublished: assessment.status === "PUBLISHED",
+      },
+      students: students.map(({ user: student }) => {
+        const studentAttempts = attemptsByStudent.get(student.id) ?? [];
+        const latest = studentAttempts[0];
+        return {
+          ...student,
+          attemptCount: studentAttempts.length,
+          assessmentAttempts: studentAttempts.map((attempt) => {
+            const answers = readAssessmentAnswerMap(attempt.answers);
+            const grades = readAssessmentGrades(attempt.grades);
+            let questionNumber = 0;
+            const questions = readCourseAssessmentSnapshot(attempt.questionSnapshot).flatMap((section) =>
+              section.questions.flatMap((question) => {
+                questionNumber += 1;
+                const answer = answers[question.id];
+                if (
+                  !courseAssessmentQuestionNeedsTeacherGrading(question.type, question.payload)
+                  || !hasAssessmentAnswer(answer)
+                ) {
+                  return [];
+                }
+                const grade = grades[question.id];
+                return [{
+                  id: question.id,
+                  number: questionNumber,
+                  sectionTitle: section.title,
+                  prompt: question.prompt,
+                  answer: Array.isArray(answer) ? answer.join(" / ") : answer,
+                  points: question.points,
+                  rubric: question.payload.rubric,
+                  score: grade?.score ?? null,
+                  feedback: grade?.feedback ?? "",
+                }];
+              }),
+            );
+            return {
+              id: attempt.id,
+              attemptNumber: attempt.attemptNumber,
+              status: attempt.status,
+              pendingManualCount: attempt.pendingManualCount,
+              totalPoints: attempt.totalPoints,
+              earnedPoints: attempt.earnedPoints,
+              percentage: attempt.percentage,
+              passed: attempt.passed,
+              date: (attempt.submittedAt ?? attempt.startedAt).toISOString(),
+              questions,
+            };
+          }),
+          latest: latest ? {
+            status: latest.status === "IN_PROGRESS"
+              ? "Đang làm"
+              : latest.status === "SUBMITTED" && latest.pendingManualCount > 0
+                ? "Chờ chấm"
+                : latest.status === "GRADED"
+                  ? "Đã chấm"
+                  : latest.passed === true
+                    ? "Đạt"
+                    : latest.passed === false
+                      ? "Chưa đạt"
+                      : "Đã nộp",
+            summary: latest.earnedPoints !== null && latest.totalPoints !== null
+              ? `${latest.earnedPoints}/${latest.totalPoints} điểm`
+              : null,
+            percentage: latest.percentage,
+            date: (latest.submittedAt ?? latest.startedAt).toISOString(),
+          } : null,
+        };
+      }),
+    };
+  }
 
   if (params.type === "reviews") {
     const reviewSet = await prisma.courseReviewSet.findFirst({
@@ -348,6 +641,7 @@ export default function TeacherCourseItemProgress() {
   const { user, course, classes, selectedClass, item, students, requestedAttemptId } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const isReview = item.type === "reviews";
+  const isAssessment = item.type === "assessments";
 
   return (
     <AppShell user={user}>
@@ -362,14 +656,14 @@ export default function TeacherCourseItemProgress() {
           </div>
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-primary">
-              {isReview ? "Ôn tập" : "Bài thi thử"}
+              {isReview ? "Ôn tập" : isAssessment ? "Đề kiểm tra" : "Bài thi thử"}
             </p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight">{item.title}</h1>
             {item.subtitle && <p className="mt-1 text-sm text-muted-foreground">{item.subtitle}</p>}
             <p className="mt-1 text-sm text-muted-foreground">
               {item.questionCount} câu · {selectedClass?.name ?? "Chưa chọn lớp"} · {students.length} học viên
             </p>
-            {!isReview && !item.isPublished && (
+            {item.type !== "reviews" && !item.isPublished && (
               <p className="mt-1 text-xs font-medium text-amber-700">Đề chưa phát hành; chưa thể làm trên tài khoản học viên.</p>
             )}
           </div>
@@ -403,13 +697,18 @@ export default function TeacherCourseItemProgress() {
                 {actionData.error}
               </p>
             )}
+            {actionData && "success" in actionData && actionData.success && isAssessment && (
+              <p role="status" className="mb-4 rounded-md border border-emerald-700/20 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                Đã lưu điểm và hoàn tất chấm bài kiểm tra.
+              </p>
+            )}
             {!selectedClass ? (
               <EmptyState title="Chưa có lớp phụ trách" message={`Bạn chưa có lớp nào trong khóa ${course.title}.`} />
             ) : students.length === 0 ? (
               <EmptyState title="Lớp chưa có học viên" message={`Lớp ${selectedClass.name} hiện chưa có học viên.`} />
             ) : (
               <div className="overflow-x-auto rounded-md border">
-                <table className={`w-full text-left text-sm ${isReview ? "min-w-[900px]" : ""}`}>
+                <table className={`w-full text-left text-sm ${isReview || isAssessment ? "min-w-[900px]" : ""}`}>
                   <thead className="bg-muted/40 text-xs text-muted-foreground">
                     <tr>
                       <th scope="col" className="w-16 px-4 py-3 font-medium">STT</th>
@@ -417,8 +716,10 @@ export default function TeacherCourseItemProgress() {
                       <th scope="col" className="px-4 py-3 font-medium">Tiến độ mới nhất</th>
                       <th scope="col" className="px-4 py-3 font-medium">Số lần làm</th>
                       <th scope="col" className="px-4 py-3 font-medium">Thời gian</th>
-                      {isReview && <th scope="col" className="px-4 py-3 font-medium">Bài làm</th>}
-                      {!isReview && <th scope="col" className="px-4 py-3 text-right font-medium">Lịch sử</th>}
+                      {(isReview || isAssessment) && (
+                        <th scope="col" className="px-4 py-3 font-medium">{isAssessment ? "Bài làm / Chấm điểm" : "Bài làm"}</th>
+                      )}
+                      {!isReview && !isAssessment && <th scope="col" className="px-4 py-3 text-right font-medium">Lịch sử</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -542,7 +843,130 @@ export default function TeacherCourseItemProgress() {
                               )}
                             </td>
                           )}
-                          {!isReview && (
+                          {isAssessment && "assessmentAttempts" in student && (
+                            <td className="px-4 py-3">
+                              {student.assessmentAttempts.length > 0 ? (
+                                <details
+                                  className="max-w-[38rem]"
+                                  open={student.assessmentAttempts.some((attempt) => attempt.id === requestedAttemptId)}
+                                >
+                                  <summary className="w-fit cursor-pointer rounded-md px-2 py-1 font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                                    Xem {student.assessmentAttempts.length} lượt làm
+                                  </summary>
+                                  <ol className="mt-3 space-y-3">
+                                    {student.assessmentAttempts.map((attempt) => {
+                                      const canGrade = attempt.status === "SUBMITTED" && attempt.pendingManualCount > 0;
+                                      const statusLabel = attempt.status === "IN_PROGRESS"
+                                        ? "Đang làm"
+                                        : attempt.status === "SUBMITTED" && attempt.pendingManualCount > 0
+                                          ? `Chờ chấm (${attempt.pendingManualCount} câu)`
+                                          : attempt.status === "GRADED"
+                                            ? "Đã chấm"
+                                            : attempt.status === "SUBMITTED"
+                                              ? "Đã nộp"
+                                              : attempt.status;
+                                      return (
+                                        <li key={attempt.id} className="rounded-md border bg-background p-3">
+                                          <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <p className="font-medium">Lượt {attempt.attemptNumber}</p>
+                                            <span className="text-xs text-muted-foreground">
+                                              {statusLabel}
+                                              {attempt.earnedPoints !== null && attempt.totalPoints !== null
+                                                ? ` · ${attempt.earnedPoints}/${attempt.totalPoints} điểm`
+                                                : ""}
+                                              {attempt.percentage !== null ? ` · ${attempt.percentage}%` : ""}
+                                            </span>
+                                          </div>
+                                          <time className="mt-1 block text-xs text-muted-foreground" dateTime={attempt.date}>
+                                            {formatDate(attempt.date)}
+                                          </time>
+                                          {attempt.questions.length > 0 ? (
+                                            <Form method="post" className="mt-3 space-y-3">
+                                              <input type="hidden" name="classId" value={selectedClass.id} />
+                                              <input type="hidden" name="attemptId" value={attempt.id} />
+                                              <ol className="space-y-2">
+                                                {attempt.questions.map((question) => (
+                                                  <li key={question.id} className="rounded bg-muted/40 p-3">
+                                                    <p className="text-xs font-medium text-muted-foreground">
+                                                      Câu {question.number} · {question.sectionTitle} · Tối đa {question.points} điểm
+                                                    </p>
+                                                    <p className="mt-1 whitespace-pre-wrap break-words font-medium">{question.prompt}</p>
+                                                    <p className="mt-2 whitespace-pre-wrap break-words">
+                                                      <span className="text-muted-foreground">Học viên: </span>
+                                                      {question.answer || <span className="italic text-muted-foreground">Bỏ trống</span>}
+                                                    </p>
+                                                    {question.rubric && (
+                                                      <p className="mt-2 whitespace-pre-wrap break-words text-sm text-muted-foreground">
+                                                        <span className="font-medium text-foreground">Tiêu chí chấm: </span>{question.rubric}
+                                                      </p>
+                                                    )}
+                                                    {canGrade ? (
+                                                      <div className="mt-3 grid gap-3 sm:grid-cols-[9rem_minmax(0,1fr)]">
+                                                        <label htmlFor={`assessment-score-${attempt.id}-${question.id}`} className="text-sm font-medium">
+                                                          Điểm (0–{question.points})
+                                                          <input
+                                                            id={`assessment-score-${attempt.id}-${question.id}`}
+                                                            name={`score-${question.id}`}
+                                                            type="number"
+                                                            min="0"
+                                                            max={question.points}
+                                                            step="0.01"
+                                                            required
+                                                            defaultValue={question.score ?? ""}
+                                                            className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                          />
+                                                        </label>
+                                                        <label htmlFor={`assessment-feedback-${attempt.id}-${question.id}`} className="text-sm font-medium">
+                                                          Nhận xét (không bắt buộc)
+                                                          <textarea
+                                                            id={`assessment-feedback-${attempt.id}-${question.id}`}
+                                                            name={`feedback-${question.id}`}
+                                                            defaultValue={question.feedback}
+                                                            maxLength={2000}
+                                                            rows={2}
+                                                            className="mt-1 w-full rounded-md border border-input bg-background px-2.5 py-2 text-sm font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                          />
+                                                        </label>
+                                                      </div>
+                                                    ) : (
+                                                      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                                                        {question.score !== null && (
+                                                          <p><span className="font-medium">Điểm:</span> {question.score}/{question.points}</p>
+                                                        )}
+                                                        {question.feedback && (
+                                                          <p className="whitespace-pre-wrap break-words">
+                                                            <span className="font-medium">Nhận xét:</span> {question.feedback}
+                                                          </p>
+                                                        )}
+                                                      </div>
+                                                    )}
+                                                  </li>
+                                                ))}
+                                              </ol>
+                                              {canGrade && (
+                                                <div className="flex justify-end">
+                                                  <Button type="submit" name="intent" value="grade-course-assessment" size="sm">
+                                                    Lưu điểm và hoàn tất chấm
+                                                  </Button>
+                                                </div>
+                                              )}
+                                            </Form>
+                                          ) : (
+                                            <p className="mt-3 text-sm text-muted-foreground">
+                                              {canGrade ? "Không tìm thấy câu trả lời cần chấm. Hãy tải lại trang." : "Không có câu trả lời cần chấm thủ công."}
+                                            </p>
+                                          )}
+                                        </li>
+                                      );
+                                    })}
+                                  </ol>
+                                </details>
+                              ) : (
+                                <span className="text-muted-foreground">Chưa làm bài</span>
+                              )}
+                            </td>
+                          )}
+                          {!isReview && !isAssessment && (
                             <td className="px-4 py-3 text-right">
                               <Button asChild size="sm" variant="outline">
                                 <Link to={`/teacher/courses/${course.id}/progress/mock-exams/${item.id}/students/${student.id}`}>
