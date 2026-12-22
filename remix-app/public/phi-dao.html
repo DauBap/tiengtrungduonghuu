@@ -1552,7 +1552,18 @@
             }
         };
 
-        const HSK_LEVELS = ['HSK1', 'HSK2', 'HSK3', 'HSK4', 'HSK5', 'HSK6', 'HSK7-9'];
+        const HSK_LEVELS = [
+            'HSK1', 'HSK2', 'HSK3', 'HSK4', 'HSK5', 'HSK6', 'HSK7-9',
+            'HSK1-2.0', 'HSK2-2.0', 'HSK3-2.0', 'HSK4-2.0', 'HSK5-2.0'
+        ];
+        const formatHskLabel = hsk => {
+            const isLegacy = hsk.endsWith('-2.0');
+            const level = isLegacy ? hsk.slice(0, -4) : hsk;
+            const displayLevel = level === 'HSK7-9'
+                ? 'HSK 7–9'
+                : level.replace(/^HSK(\d)/, 'HSK $1');
+            return `${displayLevel} · ${isLegacy ? '2.0' : '3.0'}`;
+        };
 
         /**
          * 3. STORAGE & STATE PERSISTENCE
@@ -1857,15 +1868,16 @@
                     this.renderHskButtons();
                     AdminManager.renderSummary();
 
-                    const selectedLevel = this.databaseLevels.find(level =>
-                        level.label === this.selectedHsk && level.wordCount > 0
-                    );
-                    const firstAvailableLevel = selectedLevel || this.databaseLevels.find(level => level.wordCount > 0);
+                    const firstAvailableLevel =
+                        this.databaseLevels.find(level => level.label === data.defaultLevel && level.wordCount > 0) ||
+                        this.databaseLevels.find(level => level.label === this.selectedHsk && level.wordCount > 0) ||
+                        this.databaseLevels.find(level => level.label === 'HSK1' && level.wordCount > 0) ||
+                        this.databaseLevels.find(level => level.wordCount > 0);
                     if (firstAvailableLevel) {
                         this.selectHsk(firstAvailableLevel.label);
                     } else {
                         this.selectedHsk = 'HSK1';
-                        document.getElementById('lobbyHskLabel').textContent = 'HSK 1';
+                        document.getElementById('lobbyHskLabel').textContent = formatHskLabel('HSK1');
                         document.getElementById('lobbyTargetHanzi').textContent = '—';
                         document.getElementById('lobbyTargetHint').textContent = 'Chưa có từ vựng trong các khóa HSK đã xuất bản.';
                         this.renderScopeUI();
@@ -1892,12 +1904,12 @@
             renderHskButtons() {
                 const container = document.getElementById('hskButtons');
                 container.innerHTML = this.databaseLevels.map(levelData => {
-                    const { label, wordCount, lessons } = levelData;
+                    const { label, displayLabel, wordCount, lessons } = levelData;
                     const available = this.vocabularyStatus === 'ready' && wordCount > 0;
                     const active = available && label === this.selectedHsk;
                     const buttonTitle = available
                         ? `${wordCount} từ · ${lessons.length} bài`
-                        : `${label} chưa có từ vựng trong cơ sở dữ liệu`;
+                        : `${displayLabel} chưa có từ vựng trong cơ sở dữ liệu`;
                     return `<button type="button" ${available ? `onclick="Lobby.selectHsk('${label}')"` : 'disabled aria-disabled="true"'}
                         title="${buttonTitle}"
                         class="py-2 px-1 rounded-xl font-extrabold text-xs sm:text-sm transition border ${
@@ -1906,7 +1918,7 @@
                             : available
                                 ? 'bg-slate-900/80 hover:bg-slate-800 text-slate-300 border-slate-700/80'
                                 : 'bg-slate-950/60 text-slate-500 border-slate-800'
-                        }">${label}</button>`;
+                        }">${displayLabel}</button>`;
                 }).join('');
             },
 
@@ -1956,7 +1968,7 @@
                 this.selectedHsk = level;
                 this.renderHskButtons();
                 const lessons = this.getLessonOptions().filter(lesson => lesson.wordCount > 0);
-                document.getElementById('lobbyHskLabel').textContent = level.replace('HSK', 'HSK ');
+                document.getElementById('lobbyHskLabel').textContent = levelData.displayLabel;
 
                 this.selectedLessons = new Set();
                 this.rangeStart = lessons.length ? lessons[0].order : 1;
@@ -2007,7 +2019,7 @@
                 const levelData = this.getSelectedLevelData();
                 const lessons = this.getLessonOptions();
                 if (!levelData || lessons.length === 0) {
-                    container.textContent = `Cấp độ ${this.selectedHsk} chưa có bài học có từ vựng trong cơ sở dữ liệu.`;
+                    container.textContent = `Cấp độ ${levelData?.displayLabel || formatHskLabel(this.selectedHsk)} chưa có bài học có từ vựng trong cơ sở dữ liệu.`;
                     return;
                 }
 
@@ -2962,7 +2974,7 @@
                 }
 
                 document.getElementById('sumMeta').textContent =
-                    `${this.config.hsk} • ${this.config.mode === 'stage' ? `Chặng ${this.config.stage}/${this.config.totalStages}` : 'Thử thách 60s'}`;
+                    `${formatHskLabel(this.config.hsk)} • ${this.config.mode === 'stage' ? `Chặng ${this.config.stage}/${this.config.totalStages}` : 'Thử thách 60s'}`;
                 const leaderboardSaveStatus = document.getElementById('leaderboardSaveStatus');
                 if (this.config.isRetryWrong) {
                     leaderboardSaveStatus.dataset.state = 'skipped';
@@ -3720,7 +3732,7 @@
                 const options = [];
 
                 Lobby.databaseLevels.forEach(level => {
-                    const option = new Option(level.label.replace('-', '–'), level.label);
+                    const option = new Option(level.displayLabel, level.label);
                     option.disabled = level.wordCount <= 0;
                     options.push(option);
                 });
@@ -3781,7 +3793,7 @@
                         return `<tr class="hover:bg-slate-800/40">
                             <td class="py-2 px-2 font-extrabold">${rankBadge}</td>
                             <td class="py-2 px-2 font-bold text-white">${Lobby.escapeHtml(row.name)}</td>
-                            <td class="py-2 px-2 text-pink-300 font-semibold">${row.hsk}</td>
+                            <td class="py-2 px-2 text-pink-300 font-semibold">${formatHskLabel(row.hsk)}</td>
                             <td class="py-2 px-2 font-black text-amber-400">${row.score}</td>
                             <td class="py-2 px-2 text-emerald-400 font-semibold">${row.cpm}</td>
                             <td class="py-2 px-2 text-slate-400 text-xs">${date}</td>
@@ -3823,7 +3835,7 @@
                 el.innerHTML = HSK_LEVELS.map(level => {
                     const count = vocab.filter(v => v.hsk === level).length;
                     return `<div class="bg-slate-900 border border-slate-800 rounded-lg p-2">
-                        <div class="font-bold text-slate-300">${level}</div>
+                        <div class="font-bold text-slate-300">${formatHskLabel(level)}</div>
                         <div class="text-sm font-black ${count > 0 ? 'text-emerald-400' : 'text-rose-400'}">${count} từ</div>
                     </div>`;
                 }).join('');

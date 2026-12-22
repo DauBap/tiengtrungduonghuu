@@ -4,7 +4,20 @@ import { z } from "zod";
 import { prisma } from "~/lib/prisma.server";
 import { requireRole } from "~/lib/session.server";
 
-const HSK_LEVELS = ["HSK1", "HSK2", "HSK3", "HSK4", "HSK5", "HSK6", "HSK7-9"] as const;
+const HSK_LEVELS = [
+  "HSK1",
+  "HSK2",
+  "HSK3",
+  "HSK4",
+  "HSK5",
+  "HSK6",
+  "HSK7-9",
+  "HSK1-2.0",
+  "HSK2-2.0",
+  "HSK3-2.0",
+  "HSK4-2.0",
+  "HSK5-2.0",
+] as const;
 const hskSchema = z.enum(HSK_LEVELS);
 const modeSchema = z.enum(["stage", "time60"]);
 const leaderboardQuerySchema = z.object({
