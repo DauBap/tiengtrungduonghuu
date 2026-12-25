@@ -176,7 +176,7 @@ export function readCourseAssessmentRunSettings(value: unknown): CourseAssessmen
   const result = settingsObject(root.result, "kết quả");
   return {
     durationMinutes: readSettingInteger(timing, "durationMinutes", 0),
-    maxAttempts: readSettingInteger(attempts, "maxAttempts", 1),
+    maxAttempts: readSettingInteger(attempts, "maxAttempts", 5),
     passScore: readSettingInteger(general, "passScore", 50, 100),
     showScore: readSettingBoolean(result, "showScore", true),
     showCorrectAnswers: readSettingBoolean(result, "showCorrectAnswers", true),

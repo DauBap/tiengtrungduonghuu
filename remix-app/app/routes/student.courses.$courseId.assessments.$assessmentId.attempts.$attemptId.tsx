@@ -261,6 +261,7 @@ export default function StudentCourseAssessmentAttempt() {
   const formRef = useRef<HTMLFormElement>(null);
   const submitConfirmationRef = useRef<HTMLDialogElement>(null);
   const submitOnExpireRef = useRef(false);
+  const pendingSaveRef = useRef<string | null>(null);
   const serializedAnswers = useMemo(() => JSON.stringify(answers), [answers]);
   const submit = saveFetcher.submit;
   const fetcherState = saveFetcher.state;
@@ -283,11 +284,23 @@ export default function StudentCourseAssessmentAttempt() {
       const formData = new FormData();
       formData.set("intent", "save");
       formData.set("answers", serializedAnswers);
+      pendingSaveRef.current = serializedAnswers;
       submit(formData, { method: "post" });
-      setDirty(false);
     }, 650);
     return () => window.clearTimeout(timeout);
   }, [dirty, fetcherState, isExpired, isInProgress, serializedAnswers, submit]);
+
+  useEffect(() => {
+    if (fetcherState !== "idle" || pendingSaveRef.current === null) return;
+    const savedAnswers = pendingSaveRef.current;
+    pendingSaveRef.current = null;
+    if (
+      savedAnswers === serializedAnswers
+      && (fetcherData?.saved || fetcherData?.error)
+    ) {
+      setDirty(false);
+    }
+  }, [fetcherData, fetcherState, serializedAnswers]);
 
   useEffect(() => {
     if (!isInProgress || !isExpired || !data.attempt.autoSubmitOnExpire || submitOnExpireRef.current) return;

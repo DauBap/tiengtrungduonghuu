@@ -205,16 +205,17 @@ test("accepts alternate sentence forms for ordering questions", () => {
   );
 });
 
-test("reads assessment run settings with defaults and rejects malformed values", () => {
+test("reads assessment run settings with five default attempts and rejects malformed values", () => {
   assert.deepEqual(readCourseAssessmentRunSettings({ timing: { durationMinutes: 60 } }), {
     durationMinutes: 60,
-    maxAttempts: 1,
+    maxAttempts: 5,
     passScore: 50,
     showScore: true,
     showCorrectAnswers: true,
     showExplanations: true,
     autoSubmitOnExpire: true,
   });
+  assert.equal(readCourseAssessmentRunSettings({ attempts: { maxAttempts: 0 } }).maxAttempts, 0);
   assert.throws(() => readCourseAssessmentRunSettings({ attempts: { maxAttempts: -1 } }));
 });
 
