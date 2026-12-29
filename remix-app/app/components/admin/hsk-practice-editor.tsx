@@ -287,28 +287,27 @@ export function HskPracticeEditor({ data }: { data: HskPracticeEditorData }) {
                     )}
 
                     {section.items.map((question, questionIndex) => (
-                      <details key={`question-${sectionIndex}-${questionIndex}`} className="rounded-md border" open={questionIndex === 0}>
-                        <div className="flex items-center gap-2 px-3 py-2">
-                          <summary className="flex min-h-8 flex-1 cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
-                            <span className="font-medium">Câu {questionIndex + 1}</span>
-                            <span className="truncate text-xs text-muted-foreground">{question.q || question.vi || "Chưa có nội dung"}</span>
-                          </summary>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Xóa câu ${questionIndex + 1}`}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              updateSection(sectionIndex, (current) => ({
-                                ...current,
-                                items: current.items.filter((_, index) => index !== questionIndex),
-                              }));
-                            }}
-                          >
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                          </Button>
-                        </div>
+                      <details key={`question-${sectionIndex}-${questionIndex}`} className="relative rounded-md border" open={questionIndex === 0}>
+                        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 py-2 pr-12 [&::-webkit-details-marker]:hidden">
+                          <span className="font-medium">Câu {questionIndex + 1}</span>
+                          <span className="truncate text-xs text-muted-foreground">{question.q || question.vi || "Chưa có nội dung"}</span>
+                        </summary>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Xóa câu ${questionIndex + 1}`}
+                          className="absolute right-2 top-1 z-10"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            updateSection(sectionIndex, (current) => ({
+                              ...current,
+                              items: current.items.filter((_, index) => index !== questionIndex),
+                            }));
+                          }}
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
                         <div className="grid gap-4 border-t p-3 sm:grid-cols-2">
                           {section.t === "ord" ? (
                             <div className="space-y-2">
