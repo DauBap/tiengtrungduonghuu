@@ -90,7 +90,7 @@ const ROLE_NAV: Record<UserRole, NavItem[]> = {
       icon: ListChecks,
       children: [
         { label: "Hỏi & Đáp AI", href: "/student/hoi-dap-ai", icon: MessageCircle },
-        { label: "Phi Đao", href: "/student/phi-dao", icon: Gamepad2 },
+        { label: "Game Phi đao", href: "/student/phi-dao", icon: Gamepad2 },
       ],
     },
     { label: "Bộ thủ", href: "/student/bo-thu", icon: Radical },
