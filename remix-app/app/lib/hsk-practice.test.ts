@@ -7,13 +7,16 @@ import hsk4PracticeSource from "../content/hsk4-practice.json";
 import {
   getHskPracticeIndex,
   getHskPracticeSlotFeedback,
+  hskPracticeAdminLessonSchema,
   hskPracticeContentSchema,
+  hskPracticeLessonSchema,
   hskPracticeProgressSchema,
   hskPracticeSectionSchema,
   hskPracticeWrittenSubmitSchema,
   HSK_PRACTICE_COURSES,
   isHskPracticeProgressWithinLessonCount,
 } from "./hsk-practice";
+import { buildHskPracticeSectionRows } from "./hsk-practice.server";
 
 const validProgress = {
   name: "Nguyễn An",
@@ -67,6 +70,57 @@ test("validates answer shapes and blank counts used by the shared renderer", () 
       }
     }
   }
+});
+
+test("admin editor validation preserves every existing lesson and rejects broken answer data", () => {
+  const datasets = [hsk1PracticeSource, hsk2PracticeSource, hsk3PracticeSource, hsk4PracticeSource];
+
+  for (const source of datasets) {
+    const parsed = hskPracticeContentSchema.parse(source);
+    for (const lesson of parsed.L) {
+      assert.equal(hskPracticeAdminLessonSchema.safeParse(lesson).success, true);
+    }
+  }
+
+  const firstLesson = hskPracticeContentSchema.parse(hsk1PracticeSource).L[0];
+  assert.ok(firstLesson);
+  const invalidLesson = structuredClone(firstLesson);
+  const multipleChoice = invalidLesson.s.find((section) => section.t === "mc");
+  assert.ok(multipleChoice);
+  multipleChoice.items[0].a = 99;
+  assert.equal(hskPracticeAdminLessonSchema.safeParse(invalidLesson).success, false);
+});
+
+test("stores questions as ordered typed rows and keeps section settings separate", () => {
+  const lesson = {
+    t: "Bài thử",
+    vi: "Bài kiểm tra",
+    V: [],
+    s: [
+      { t: "mc", h: "Trắc nghiệm", g: 2, items: [{ q: "Q1", o: ["A", "B"], a: 1 }] },
+      { t: "sel", h: "Điền từ", bank: ["词"], items: [{ q: "{B}", a: [["词"]] }] },
+      { t: "ord", h: "Sắp xếp", items: [{ w: ["我", "好"], ok: ["我好"] }] },
+      { t: "qa", h: "Tự luận", items: [{ q: "Q4", m: "Đáp án mẫu" }] },
+      { t: "nghe", h: "Nghe", items: [{ q: "Q5", o: ["A", "B"], a: 0 }] },
+    ],
+  };
+  const rows = buildHskPracticeSectionRows(
+    "HSK1-3.0",
+    0,
+    hskPracticeLessonSchema.parse(lesson),
+  );
+
+  assert.deepEqual(rows.sections.map((section) => section.type), ["MC", "SEL", "ORD", "QA", "NGHE"]);
+  assert.deepEqual(rows.questions.map((question) => [question.type, question.order]), [
+    ["MC", 0],
+    ["SEL", 0],
+    ["ORD", 0],
+    ["QA", 0],
+    ["NGHE", 0],
+  ]);
+  assert.deepEqual(rows.sections[0].settings, { g: 2 });
+  assert.deepEqual(rows.sections[1].settings, { bank: ["词"] });
+  assert.deepEqual(rows.questions[0].content, { q: "Q1", o: ["A", "B"], a: 1 });
 });
 
 test("maps lesson rank only for supplied HSK 3.0 courses", () => {

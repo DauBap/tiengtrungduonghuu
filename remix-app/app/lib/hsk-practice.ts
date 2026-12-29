@@ -15,6 +15,7 @@ const practiceItemSchema = z.object({
   ok: z.unknown().optional(),
   cue: z.string().optional(),
   img: z.string().optional(),
+  alt: z.string().optional(),
   np: flagSchema,
 }).passthrough();
 
@@ -30,17 +31,74 @@ export const hskPracticeSectionSchema = z.object({
   d: z.array(z.tuple([z.string(), z.string()])).optional(),
 }).passthrough();
 
-const practiceLessonSchema = z.object({
+export const hskPracticeLessonSchema = z.object({
   t: z.string(),
   vi: z.string(),
   V: z.array(z.tuple([z.string(), z.string(), z.string()])),
   s: z.array(hskPracticeSectionSchema),
 }).passthrough();
 
+export const hskPracticeAdminLessonSchema = hskPracticeLessonSchema.superRefine((lesson, context) => {
+  lesson.s.forEach((section, sectionIndex) => {
+    section.items.forEach((question, questionIndex) => {
+      const path = ["s", sectionIndex, "items", questionIndex];
+      if (section.t === "mc" || section.t === "nghe") {
+        if (
+          !Array.isArray(question.o)
+          || question.o.length < 2
+          || question.o.some((option) => !option.trim())
+          || typeof question.a !== "number"
+          || !Number.isInteger(question.a)
+          || question.a < 0
+          || question.a >= question.o.length
+        ) {
+          context.addIssue({
+            code: "custom",
+            path,
+            message: "Add at least two answer options and select a valid correct answer.",
+          });
+        }
+      } else if (section.t === "sel") {
+        if (
+          !Array.isArray(question.a)
+          || !question.a.every((answers) =>
+            Array.isArray(answers)
+            && answers.length > 0
+            && answers.every((answer) => typeof answer === "string" && answer.trim().length > 0),
+          )
+        ) {
+          context.addIssue({
+            code: "custom",
+            path,
+            message: "Add at least one accepted answer for each blank.",
+          });
+        }
+      } else if (section.t === "ord") {
+        if (
+          !Array.isArray(question.w)
+          || question.w.length === 0
+          || !question.w.every((word) => typeof word === "string" && word.trim().length > 0)
+          || !Array.isArray(question.ok)
+          || question.ok.length === 0
+          || !question.ok.every((answer) => typeof answer === "string" && answer.trim().length > 0)
+        ) {
+          context.addIssue({
+            code: "custom",
+            path,
+            message: "Add word choices and at least one accepted sentence.",
+          });
+        }
+      }
+    });
+  });
+});
+
 export const hskPracticeContentSchema = z.object({
-  L: z.array(practiceLessonSchema).min(15).max(20),
+  L: z.array(hskPracticeLessonSchema).min(15).max(20),
   P: z.record(z.string(), z.string()),
 }).passthrough();
+
+export const hskPracticePinyinSchema = z.record(z.string(), z.string());
 
 const lessonStateSchema = z.object({
   a: z.record(
@@ -94,7 +152,7 @@ export const hskPracticeSubmissionViewSchema = z.object({
 
 export type HskPracticeCourseCode = "HSK1-3.0" | "HSK2-3.0" | "HSK3-3.0" | "HSK4-3.0";
 export type HskPracticeProgress = z.infer<typeof hskPracticeProgressSchema>;
-export type HskPracticeLesson = z.infer<typeof practiceLessonSchema>;
+export type HskPracticeLesson = z.infer<typeof hskPracticeLessonSchema>;
 export type HskPracticeSection = z.infer<typeof hskPracticeSectionSchema>;
 export type HskPracticeItem = z.infer<typeof practiceItemSchema>;
 export type HskPracticeSubmissionView = z.infer<typeof hskPracticeSubmissionViewSchema>;

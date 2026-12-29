@@ -497,7 +497,7 @@ export function HskPracticeTab({
               const questionNumber = itemIndex + 1;
               const feedback = getHskPracticeSlotFeedback(section, item, 0, selected);
               const imageOrCue = item.img
-                ? <img src={item.img} alt={item.vi ?? ""} className="mb-2 h-auto max-w-full rounded-md" loading="lazy" />
+                ? <img src={item.img} alt={item.alt ?? item.vi ?? ""} className="mb-2 h-auto max-w-full rounded-md" loading="lazy" />
                 : item.cue
                   ? <div className="mb-2 text-3xl font-semibold" aria-label={item.vi ?? item.cue}>{item.cue.startsWith("C") ? item.cue.slice(1) : item.cue}</div>
                   : null;

@@ -21,6 +21,7 @@ import {
   type WordType,
 } from "~/lib/word-types";
 import { AppShell } from "~/components/layout/app-shell";
+import { HskPracticeEditor } from "~/components/admin/hsk-practice-editor";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Textarea } from "~/components/ui/textarea";
@@ -60,6 +61,16 @@ import {
 } from "lucide-react";
 import { speakChinese } from "~/lib/speech";
 import { parseAnswerVariants } from "~/lib/listening-answer";
+import {
+  getHskPracticeIndex,
+  hskPracticeAdminLessonSchema,
+  hskPracticePinyinSchema,
+} from "~/lib/hsk-practice";
+import {
+  getHskPracticeAdminData,
+  HskPracticeAdminValidationError,
+  saveHskPracticeAdminLesson,
+} from "~/lib/hsk-practice.server";
 
 type VocabRow = {
   id: string;
@@ -96,7 +107,8 @@ type LessonSettingsTab =
   | "grammar"
   | "translation"
   | "workbook"
-  | "review";
+  | "review"
+  | "hskPractice";
 
 const LESSON_SETTINGS_TABS = [
   { id: "vocabulary", label: "Từ vựng", icon: BookOpen },
@@ -108,6 +120,7 @@ const LESSON_SETTINGS_TABS = [
   { id: "workbook", label: "Sách bài tập", icon: BookMarked },
   { id: "review", label: "Ôn từ vựng", icon: ClipboardCheck },
   { id: "phonetics", label: "Ngữ âm", icon: AudioLines },
+  { id: "hskPractice", label: "Luyện tập HSK", icon: ClipboardCheck },
 ] as const;
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
@@ -117,13 +130,17 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const previousLessons = await prisma.lesson.count({
     where: { courseId: lesson.courseId, order: { lt: lesson.order } },
   });
+  const hskPracticeIndex = getHskPracticeIndex(lesson.course.code, previousLessons + 1);
+  const hskPractice = hskPracticeIndex === null
+    ? null
+    : await getHskPracticeAdminData(lesson.course.code, hskPracticeIndex);
   await migrateLegacyPhoneticsToDatabase(lesson.id);
   const phoneticsSections = await prisma.phoneticsSection.findMany({
     where: { lessonId: lesson.id },
     orderBy: { order: "asc" },
     include: { questions: { orderBy: { order: "asc" } } },
   });
-  return { user, lesson, lessonNumber: previousLessons + 1, phoneticsSections };
+  return { user, lesson, lessonNumber: previousLessons + 1, phoneticsSections, hskPractice };
 }
 
 function isHttpOrLocalPath(value: string) {
@@ -135,6 +152,47 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const lessonId = params.lessonId!;
   const form = await request.formData();
   const intent = String(form.get("intent"));
+
+  if (intent === "hsk-practice-save") {
+    const lesson = await prisma.lesson.findUnique({
+      where: { id: lessonId },
+      select: { id: true, courseId: true, order: true, course: { select: { code: true } } },
+    });
+    if (!lesson) throw new Response("Không tìm thấy bài học", { status: 404 });
+    const previousLessons = await prisma.lesson.count({
+      where: { courseId: lesson.courseId, order: { lt: lesson.order } },
+    });
+    const lessonIndex = getHskPracticeIndex(lesson.course.code, previousLessons + 1);
+    if (lessonIndex === null) {
+      throw new Response("Bài học này không có nội dung luyện tập HSK.", { status: 404 });
+    }
+
+    let lessonData: unknown;
+    let pinyinData: unknown;
+    try {
+      lessonData = JSON.parse(String(form.get("lessonData") ?? ""));
+      pinyinData = JSON.parse(String(form.get("pinyinData") ?? ""));
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      return { hskPracticeError: "Dữ liệu gửi lên không hợp lệ. Vui lòng tải lại trang và thử lại." };
+    }
+
+    const parsedLesson = hskPracticeAdminLessonSchema.safeParse(lessonData);
+    if (!parsedLesson.success) {
+      return { hskPracticeError: "Nội dung bài luyện tập chưa đúng định dạng." };
+    }
+    const parsedPinyin = hskPracticePinyinSchema.safeParse(pinyinData);
+    if (!parsedPinyin.success) {
+      return { hskPracticeError: "Dữ liệu pinyin chưa đúng định dạng." };
+    }
+    try {
+      await saveHskPracticeAdminLesson(lesson.course.code, lessonIndex, parsedLesson.data, parsedPinyin.data);
+    } catch (error) {
+      if (!(error instanceof HskPracticeAdminValidationError)) throw error;
+      return { hskPracticeError: error.message };
+    }
+    return { hskPracticeSaved: true };
+  }
 
   if (intent.startsWith("phonetics-")) {
     const lesson = await prisma.lesson.findUnique({
@@ -1667,7 +1725,7 @@ function LessonAudioScriptModal({
 // ─── Trang ───────────────────────────────────────────────────────────────────
 
 export default function AdminLessonDetail() {
-  const { user, lesson, lessonNumber, phoneticsSections } =
+  const { user, lesson, lessonNumber, phoneticsSections, hskPractice } =
     useLoaderData<typeof loader>();
   const moveFetcher = useFetcher();
   const [activeSettingsTab, setActiveSettingsTab] =
@@ -1765,6 +1823,9 @@ export default function AdminLessonDetail() {
     (count, section) => count + section.questions.length,
     0,
   );
+  const visibleSettingsTabs = hskPractice
+    ? LESSON_SETTINGS_TABS
+    : LESSON_SETTINGS_TABS.filter((tab) => tab.id !== "hskPractice");
   const lessonSettingsTabCounts: Partial<Record<LessonSettingsTab, number>> = {
     vocabulary: lesson.content.length,
     flashcard: Number(Boolean(flashcardBlock)),
@@ -1782,21 +1843,21 @@ export default function AdminLessonDetail() {
   ) => {
     let nextIndex = index;
     if (event.key === "ArrowRight") {
-      nextIndex = (index + 1) % LESSON_SETTINGS_TABS.length;
+      nextIndex = (index + 1) % visibleSettingsTabs.length;
     } else if (event.key === "ArrowLeft") {
       nextIndex =
-        (index - 1 + LESSON_SETTINGS_TABS.length) %
-        LESSON_SETTINGS_TABS.length;
+        (index - 1 + visibleSettingsTabs.length) %
+        visibleSettingsTabs.length;
     } else if (event.key === "Home") {
       nextIndex = 0;
     } else if (event.key === "End") {
-      nextIndex = LESSON_SETTINGS_TABS.length - 1;
+      nextIndex = visibleSettingsTabs.length - 1;
     } else {
       return;
     }
 
     event.preventDefault();
-    const nextTab = LESSON_SETTINGS_TABS[nextIndex];
+    const nextTab = visibleSettingsTabs[nextIndex];
     setActiveSettingsTab(nextTab.id);
     lessonSettingsTabRefs.current[nextIndex]?.focus();
   };
@@ -1832,7 +1893,7 @@ export default function AdminLessonDetail() {
               aria-label="Nhóm cài đặt bài học"
               className="flex min-w-max border-b"
             >
-              {LESSON_SETTINGS_TABS.map((tab, index) => {
+              {visibleSettingsTabs.map((tab, index) => {
                 const isActive = activeSettingsTab === tab.id;
                 const Icon = tab.icon;
                 return (
@@ -3345,6 +3406,17 @@ export default function AdminLessonDetail() {
             </CardContent>
           </Card>
           </div>
+          {hskPractice && (
+            <div
+              id="lesson-settings-panel-hskPractice"
+              role="tabpanel"
+              aria-labelledby="lesson-settings-tab-hskPractice"
+              tabIndex={0}
+              hidden={activeSettingsTab !== "hskPractice"}
+            >
+              <HskPracticeEditor data={hskPractice} />
+            </div>
+          )}
         </div>
       </AppShell>
       {/* `key` ép remount mỗi lần mở modal → fetcher mới, không giữ data lần trước */}

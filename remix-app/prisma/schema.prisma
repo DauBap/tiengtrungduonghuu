@@ -109,6 +109,61 @@ model HskPracticeContent {
   @@map("Hsk1PracticeContent")
 }
 
+enum HskPracticeQuestionType {
+  MC
+  SEL
+  ORD
+  QA
+  NGHE
+}
+
+model HskPracticeCourse {
+  courseCode String @id
+  pinyin     Json
+
+  lessons HskPracticeLesson[]
+}
+
+model HskPracticeLesson {
+  id          String @id
+  courseCode  String
+  lessonIndex Int
+  title       String
+  translation String
+  vocabulary  Json
+
+  course   HskPracticeCourse    @relation(fields: [courseCode], references: [courseCode], onDelete: Cascade)
+  sections HskPracticeSection[]
+
+  @@unique([courseCode, lessonIndex])
+}
+
+model HskPracticeSection {
+  id       String                  @id
+  lessonId String
+  type     HskPracticeQuestionType
+  title    String
+  order    Int
+  settings Json
+
+  lesson    HskPracticeLesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  questions HskPracticeQuestion[]
+
+  @@unique([lessonId, order])
+}
+
+model HskPracticeQuestion {
+  id        String                  @id
+  sectionId String
+  type      HskPracticeQuestionType
+  order     Int
+  content   Json
+
+  section HskPracticeSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  @@unique([sectionId, order])
+}
+
 model HskPracticeProgress {
   userId     String
   courseCode String
