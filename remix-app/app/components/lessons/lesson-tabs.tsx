@@ -1,9 +1,9 @@
 import { cn } from "~/lib/utils";
-import { ClipboardCheck, BookOpen, AudioLines, MoveRight, Languages } from "lucide-react";
+import { ClipboardCheck, BookOpen, AudioLines, MoveRight, Languages, ListChecks } from "lucide-react";
 import { BLOCK_TYPES, BLOCK_META, type LearningBlockType } from "~/lib/learning-blocks";
 
 /** Tab ôn từ vựng là tab inline, không phải route riêng nữa. */
-export type LessonTab = LearningBlockType | "TEST" | "LESSON" | "PHONETICS" | "TRANSLATION";
+export type LessonTab = LearningBlockType | "TEST" | "LESSON" | "PHONETICS" | "TRANSLATION" | "HSK_PRACTICE";
 export type LessonTabProgressState = "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED" | "NEEDS_REVIEW";
 const EMPTY_PROGRESS_STATES: Readonly<Record<string, LessonTabProgressState>> = {};
 
@@ -18,12 +18,13 @@ interface LessonTabsProps {
   availableTypes: Set<LearningBlockType | "PHONETICS" | "TRANSLATION">;
   /** Bài có từ vựng để tạo quiz hay chưa. */
   hasQuiz: boolean;
+  hasHskPractice?: boolean;
   progressStates?: Readonly<Record<string, LessonTabProgressState>>;
 }
 
-export function LessonTabs({ activeTab, onTabChange, availableTypes, hasQuiz, progressStates = EMPTY_PROGRESS_STATES }: LessonTabsProps) {
+export function LessonTabs({ activeTab, onTabChange, availableTypes, hasQuiz, hasHskPractice = false, progressStates = EMPTY_PROGRESS_STATES }: LessonTabsProps) {
   const baseTab = "lesson-tab flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap";
-  const ordered = ["VOCABULARY", "FLASHCARD", "LESSON", "LISTENING", "GRAMMAR", "TRANSLATION", "WORKBOOK", "TEST", "PHONETICS"] as const;
+  const ordered = ["VOCABULARY", "FLASHCARD", "LESSON", "LISTENING", "GRAMMAR", "TRANSLATION", "WORKBOOK", "TEST", "HSK_PRACTICE", "PHONETICS"] as const;
   const getTabStatus = (type: LessonTab) => progressStates[type === "TEST" ? "VOCABULARY_TEST" : type] ?? "NOT_STARTED";
   const getTabStatusClasses = (type: LessonTab, isActive = false) => {
     const state = getTabStatus(type);
@@ -115,6 +116,29 @@ export function LessonTabs({ activeTab, onTabChange, availableTypes, hasQuiz, pr
                 >
                   <AudioLines className="h-4 w-4" />
                   Ngữ âm
+                </button>
+              );
+            }
+
+            if (type === "HSK_PRACTICE") {
+              if (!hasHskPractice) return null;
+              const statusClasses = getTabStatusClasses(type, activeTab === type);
+              return (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => onTabChange(type)}
+                  aria-current={activeTab === type ? "page" : undefined}
+                  title={getTabTitle(type)}
+                  className={cn(
+                    baseTab,
+                    activeTab === type
+                      ? statusClasses
+                      : cn(statusClasses, "hover:brightness-95")
+                  )}
+                >
+                  <ListChecks className="h-4 w-4" />
+                  Luyện tập
                 </button>
               );
             }

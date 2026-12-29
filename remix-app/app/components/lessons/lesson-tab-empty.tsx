@@ -1,4 +1,4 @@
-import { ClipboardCheck, BookOpen, AudioLines } from "lucide-react";
+import { ClipboardCheck, BookOpen, AudioLines, ListChecks } from "lucide-react";
 import { EmptyState } from "~/components/common/empty-state";
 import { BLOCK_META, type LearningBlockType } from "~/lib/learning-blocks";
 import type { LessonTab } from "./lesson-tabs";
@@ -17,6 +17,9 @@ function tabMeta(tab: LessonTab) {
   }
   if (tab === "PHONETICS") {
     return { icon: AudioLines, label: "Ngữ âm", implemented: true };
+  }
+  if (tab === "HSK_PRACTICE") {
+    return { icon: ListChecks, label: "Luyện tập", implemented: true };
   }
   const meta = BLOCK_META[tab as LearningBlockType];
   return { icon: meta.icon, label: meta.label, implemented: meta.implemented };

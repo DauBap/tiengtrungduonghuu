@@ -270,6 +270,8 @@ export default function TeacherLessonPreview() {
           return ["GRAMMAR_SECTION"];
         case "TRANSLATION":
           return ["TRANSLATION_QUESTION"];
+        case "HSK_PRACTICE":
+          return [];
       }
     })();
     const matchingTargets = correctionTargets.filter((target) => allowedTypes.includes(target.type));

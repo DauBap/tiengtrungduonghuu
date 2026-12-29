@@ -64,6 +64,7 @@ model User {
   reviewedTeacherLeaveRequests       TeacherLeaveRequest[]         @relation("TeacherLeaveReviewer")
   aiPracticeQuestions                AiPracticeQuestion[]
   aiPracticeDailyUsages              AiPracticeDailyUsage[]
+  hskPracticeProgresses              HskPracticeProgress[]
 
   @@index([role, lastSeenAt])
 }
@@ -98,6 +99,26 @@ model AiPracticeDailyUsage {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, usageDate])
+}
+
+model HskPracticeContent {
+  id        String   @id
+  content   Json
+  updatedAt DateTime @updatedAt
+
+  @@map("Hsk1PracticeContent")
+}
+
+model HskPracticeProgress {
+  userId     String
+  courseCode String
+  state      Json
+  updatedAt  DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, courseCode])
+  @@map("Hsk1PracticeProgress")
 }
 
 // ─── Courses ─────────────────────────────────────────────────────────────────
@@ -1044,12 +1065,18 @@ enum TranslationSubmissionStatus {
   GRADED
 }
 
+enum TranslationSubmissionSource {
+  TRANSLATION
+  HSK_PRACTICE
+}
+
 model TranslationSubmission {
   id             String                      @id @default(cuid())
   lessonId       String
   studentId      String
   teacherId      String?
   answers        Json
+  source         TranslationSubmissionSource @default(TRANSLATION)
   status         TranslationSubmissionStatus @default(SUBMITTED)
   score          Float?
   maxScore       Int                         @default(10)
@@ -1064,6 +1091,7 @@ model TranslationSubmission {
   teacher User?  @relation("TranslationSubmissionTeacher", fields: [teacherId], references: [id], onDelete: SetNull)
 
   @@index([lessonId, status, submittedAt])
+  @@index([lessonId, source, status, submittedAt])
   @@index([studentId, lessonId, submittedAt])
 }
 

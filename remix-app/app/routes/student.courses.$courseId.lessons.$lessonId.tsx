@@ -24,6 +24,7 @@ import {
 } from "~/lib/learning-blocks";
 import { LessonTabs, type LessonTab, type LessonTabProgressState } from "~/components/lessons/lesson-tabs";
 import { LessonTabEmpty } from "~/components/lessons/lesson-tab-empty";
+import { HskPracticeTab } from "~/components/lessons/hsk-practice-tab";
 import { VocabularyTable } from "~/components/lessons/vocabulary-table";
 import {
   GrammarSection,
@@ -70,6 +71,8 @@ import {
 } from "~/lib/pronunciation";
 import { gradePhoneticsSection, type PhoneticsAnswer } from "~/lib/phonetics";
 import { getListeningGrade } from "~/lib/listening-score";
+import { getHskPracticeIndex, getHskPracticeTabState } from "~/lib/hsk-practice";
+import { getHskPracticeTabData } from "~/lib/hsk-practice.server";
 
 const LESSON_AUDIO_PLAYBACK_RATES = [0.8, 1, 1.5] as const;
 type LessonAudioPlaybackRate = (typeof LESSON_AUDIO_PLAYBACK_RATES)[number];
@@ -375,6 +378,17 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const user = await requireRole(request, ["student"]);
   const lesson = await requireEnrolledLesson(user.id, params.courseId!, params.lessonId!);
   const requestedReviewAttemptId = new URL(request.url).searchParams.get("reviewAttemptId");
+  const lessonNumberQuery = prisma.lesson.count({
+    where: { courseId: lesson.courseId, order: { lte: lesson.order } },
+  });
+  const hskPracticeQuery = getHskPracticeIndex(lesson.course.code, 1) !== null
+    ? lessonNumberQuery.then((lessonNumber) => {
+        const index = getHskPracticeIndex(lesson.course.code, lessonNumber);
+        return index === null
+          ? null
+          : getHskPracticeTabData(user.id, user.name, lesson.course.code, index, lesson.id);
+      })
+    : Promise.resolve(null);
 
   const [
     lessonNumber,
@@ -392,10 +406,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     translationQuestions,
     latestTranslationSubmission,
     lessonTabDraftRows,
+    hskPractice,
   ] = await Promise.all([
-    prisma.lesson.count({
-      where: { courseId: lesson.courseId, order: { lte: lesson.order } },
-    }),
+    lessonNumberQuery,
     getLessonProgress(user.id, lesson.id),
     prisma.vocabItem.findMany({
       where: { lesson: { courseId: lesson.courseId } },
@@ -475,7 +488,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       orderBy: [{ order: "asc" }, { createdAt: "asc" }],
     }),
     prisma.translationSubmission.findFirst({
-      where: { studentId: user.id, lessonId: lesson.id },
+      where: { studentId: user.id, lessonId: lesson.id, source: "TRANSLATION" },
       orderBy: { submittedAt: "desc" },
       include: { teacher: { select: { name: true } } },
     }),
@@ -483,6 +496,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       where: { userId: user.id, scope: { startsWith: `lesson-tab:${lesson.id}:` } },
       select: { scope: true, data: true },
     }),
+    hskPracticeQuery,
   ]);
   const reviewableTabs = ["VOCABULARY_TEST", "PHONETICS", "GRAMMAR", "WORKBOOK"] as const;
   const answerReviewAttempts = await prisma.lessonTabAttempt.findMany({
@@ -775,6 +789,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         }
       : null,
   }));
+  const lessonTabProgressRows: { tab: string; state: LessonTabProgressState }[] =
+    teacherTabFeedback.map(({ tab, state }) => ({ tab, state }));
+  if (hskPractice) {
+    lessonTabProgressRows.push({
+      tab: "HSK_PRACTICE",
+      state: getHskPracticeTabState(hskPractice.progress, hskPractice.index),
+    });
+  }
 
   return {
     user,
@@ -787,7 +809,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     passScore,
     timeLimitMinutes,
     teacherTabComments,
-    lessonTabProgress: teacherTabFeedback.map(({ tab, state }) => ({ tab, state })),
+    lessonTabProgress: lessonTabProgressRows,
     grammarAttemptsBySection,
     answerReviewGroups,
     reviewFocus,
@@ -808,6 +830,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     },
     workbookSubmissions,
     assessmentDrafts,
+    hskPractice,
     pronunciationAssessments: pronunciationAssessments
       .filter((assessment) => assessment.scriptText?.trim() && assessment.transcript?.trim())
       .map((assessment) => ({ ...assessment, createdAt: assessment.createdAt.toISOString() })),
@@ -1972,7 +1995,7 @@ function AnswerReviewDetails({ groups }: { groups: AnswerReviewGroup[] }) {
 }
 
 export default function LessonDetail() {
-  const { user, lesson, lessonNumber, blocks, blockStatuses, vocabularyQuestionSets, passScore, timeLimitMinutes, lessonStatus, teacherTabComments, lessonTabProgress, pronunciationAssessments, grammarAttemptsBySection, latestTabScores, answerReviewGroups, reviewFocus, phonetics, phoneticsSectionScores, workbookSubmissions, translationQuestions, latestTranslationSubmission, assessmentDrafts } = useLoaderData<typeof loader>();
+  const { user, lesson, lessonNumber, blocks, blockStatuses, vocabularyQuestionSets, passScore, timeLimitMinutes, lessonStatus, teacherTabComments, lessonTabProgress, pronunciationAssessments, grammarAttemptsBySection, latestTabScores, answerReviewGroups, reviewFocus, phonetics, phoneticsSectionScores, workbookSubmissions, translationQuestions, latestTranslationSubmission, assessmentDrafts, hskPractice } = useLoaderData<typeof loader>();
   const settings = useAppSettings();
   const testFetcher = useFetcher<{ testResult?: { percentage: number; earnedPoints: number; totalPoints: number; correctCount: number; blankCount: number; passed: boolean; passScore: number; questionCount: number; results: { id: string; prompt: string; lessonPinyin: string; typeLabel: string; points: number; correct: boolean; given: string; correctAnswer: string; hint: string | null }[] }; testError?: string; error?: string }>();
   const workbookFetcher = useFetcher<{
@@ -2023,6 +2046,7 @@ export default function LessonDetail() {
   const hasWorkbook = blocks.some((block) => block.type === "WORKBOOK");
   const hasPhonetics = phonetics !== null;
   const hasTranslation = translationQuestions.length > 0;
+  const hasHskPractice = hskPractice !== null;
 
   useEffect(() => {
     if (
@@ -2030,10 +2054,11 @@ export default function LessonDetail() {
       || (activeTab === "WORKBOOK" && !hasWorkbook)
       || (activeTab === "PHONETICS" && !hasPhonetics)
       || (activeTab === "TRANSLATION" && !hasTranslation)
+      || (activeTab === "HSK_PRACTICE" && !hasHskPractice)
     ) {
       setActiveTab("FLASHCARD");
     }
-  }, [activeTab, hasGrammar, hasWorkbook, hasPhonetics]);
+  }, [activeTab, hasGrammar, hasWorkbook, hasPhonetics, hasTranslation, hasHskPractice]);
 
   useEffect(() => {
     setTabProgressStates(toProgressStateByTab(lessonTabProgress));
@@ -2267,9 +2292,26 @@ export default function LessonDetail() {
     lesson.content.length === 0 &&
     lesson.grammarSections.length === 0 &&
     !hasPhonetics &&
+    !hasHskPractice &&
     !blocks.some(isBlockLearnable);
 
   const renderTabContent = () => {
+    if (activeTab === "HSK_PRACTICE") {
+      if (!hskPractice) return <LessonTabEmpty tab="HSK_PRACTICE" />;
+      return (
+        <HskPracticeTab
+          key={lesson.id}
+          courseId={lesson.courseId}
+          lessonId={lesson.id}
+          data={hskPractice}
+          onStatusChange={(state) => setTabProgressStates((current) => ({
+            ...current,
+            HSK_PRACTICE: state,
+          }))}
+        />
+      );
+    }
+
     // Ngữ âm — config từ block riêng, mỗi section nộp và lưu điểm độc lập.
     if (activeTab === "PHONETICS") {
       if (!phonetics) return <LessonTabEmpty tab="PHONETICS" />;
@@ -3603,13 +3645,16 @@ export default function LessonDetail() {
                     [progressKey]: tab === "VOCABULARY" ? "COMPLETED" : "IN_PROGRESS",
                   };
                 });
-                progressFetcher.submit(
-                  { intent: "open-tab", tab },
-                  { method: "post" },
-                );
+                if (tab !== "HSK_PRACTICE") {
+                  progressFetcher.submit(
+                    { intent: "open-tab", tab },
+                    { method: "post" },
+                  );
+                }
               }}
               availableTypes={availableTypes}
               hasQuiz={lesson.content.length > 0}
+              hasHskPractice={hasHskPractice}
             />
 
             <div className="mx-auto flex max-w-6xl justify-end">

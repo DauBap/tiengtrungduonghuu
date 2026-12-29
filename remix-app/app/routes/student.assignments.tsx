@@ -121,7 +121,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       },
     }),
     prisma.translationSubmission.findMany({
-      where: { studentId: user.id },
+      where: { studentId: user.id, source: "TRANSLATION" },
       orderBy: { submittedAt: "desc" },
       select: {
         id: true,

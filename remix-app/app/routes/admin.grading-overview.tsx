@@ -214,6 +214,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     prisma.translationSubmission.findMany({
       where: {
         status: "SUBMITTED",
+        source: "TRANSLATION",
         studentId: { in: studentIds },
         lesson: { courseId: { in: courseIds } },
       },

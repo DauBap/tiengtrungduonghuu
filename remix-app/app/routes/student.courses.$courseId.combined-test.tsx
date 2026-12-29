@@ -1,6 +1,8 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { Link, redirect, useFetcher, useLoaderData } from "react-router";
+import { useState } from "react";
 import { AppShell } from "~/components/layout/app-shell";
+import { QuestionResultFilter, type QuestionResultFilterValue } from "~/components/common/question-result-filter";
 import { VocabularyTest } from "~/components/lessons/vocabulary-test";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card";
@@ -9,7 +11,7 @@ import { gradeVocabularyTest, createVocabularyTest, type VocabularyTestWord } fr
 import { prisma } from "~/lib/prisma.server";
 import { requireRole } from "~/lib/session.server";
 import { recordLessonTabAttempt } from "~/lib/lesson-tab-progress.server";
-import { ArrowLeft, ClipboardCheck } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ClipboardCheck, X } from "lucide-react";
 import { getAssessmentDraft, deleteAssessmentDraft } from "~/lib/assessment-drafts.server";
 import type { AssessmentDraftData } from "~/lib/assessment-drafts";
 import { useAssessmentDraft } from "~/hooks/use-assessment-draft";
@@ -172,6 +174,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
       title: lesson.title,
       score: result.percentage,
       passed: result.passed,
+      questions: result.results.map((question, index) => ({
+        id: question.id,
+        number: index + 1,
+        prompt: question.prompt,
+        correct: question.correct,
+        given: question.given,
+        correctAnswer: question.correctAnswer,
+      })),
     })),
   };
 }
@@ -184,6 +194,8 @@ export default function CombinedVocabularyTest() {
     : null;
   const error = fetcher.data && "error" in fetcher.data ? fetcher.data.error : null;
   const lessonResults = result?.lessonResults ?? [];
+  const [expandedLessonId, setExpandedLessonId] = useState<string | null>(null);
+  const [questionFilter, setQuestionFilter] = useState<QuestionResultFilterValue>("all");
   const lessonSummary = lessons.map((lesson) => `Bài ${lesson.order}: ${lesson.title}`).join(" · ");
   const draft = useAssessmentDraft<VocabularyTestDraft & AssessmentDraftData>({
     scope: draftScope,
@@ -223,14 +235,97 @@ export default function CombinedVocabularyTest() {
               </p>
             </div>
             <ul className="divide-y rounded-md border">
-              {lessonResults.map((lesson) => (
-                <li key={lesson.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                  <span>{lesson.title}</span>
-                  <span className={lesson.passed ? "font-medium text-success" : "text-muted-foreground"}>
-                    {lesson.score}% · {lesson.passed ? "Đạt" : "Chưa đạt"}
-                  </span>
-                </li>
-              ))}
+              {lessonResults.map((lesson) => {
+                const isExpanded = expandedLessonId === lesson.id;
+                const counts = {
+                  all: lesson.questions.length,
+                  correct: lesson.questions.filter((question) => question.correct).length,
+                  incorrect: lesson.questions.filter((question) => !question.correct).length,
+                };
+                const visibleQuestions = lesson.questions.filter((question) =>
+                  questionFilter === "all" || question.correct === (questionFilter === "correct")
+                );
+
+                return (
+                  <li key={lesson.id}>
+                    <div className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                      <span className="min-w-0">{lesson.title}</span>
+                      <button
+                        type="button"
+                        aria-expanded={isExpanded}
+                        aria-controls={isExpanded ? `combined-test-review-${lesson.id}` : undefined}
+                        aria-label={`${isExpanded ? "Ẩn" : "Xem"} chi tiết bài ${lesson.title}: ${lesson.score}%`}
+                        onClick={() => {
+                          setExpandedLessonId(isExpanded ? null : lesson.id);
+                          setQuestionFilter("all");
+                        }}
+                        className={`inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md px-2 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                          lesson.passed
+                            ? "text-success hover:bg-success/10"
+                            : "text-muted-foreground hover:bg-muted"
+                        }`}
+                      >
+                        {lesson.score}% · {lesson.passed ? "Đạt" : "Chưa đạt"}
+                        <ChevronDown className={`h-4 w-4 transition-transform ${isExpanded ? "rotate-180" : ""}`} aria-hidden="true" />
+                      </button>
+                    </div>
+                    {isExpanded && (
+                      <section
+                        id={`combined-test-review-${lesson.id}`}
+                        aria-label={`Kết quả chi tiết bài ${lesson.title}`}
+                        className="space-y-3 border-t bg-muted/20 p-3 sm:p-4"
+                      >
+                        <QuestionResultFilter
+                          value={questionFilter}
+                          onChange={setQuestionFilter}
+                          options={[
+                            { value: "all", label: "Tất cả", count: counts.all },
+                            { value: "correct", label: "Đúng", count: counts.correct },
+                            { value: "incorrect", label: "Sai", count: counts.incorrect },
+                          ]}
+                        />
+                        <p className="text-xs text-muted-foreground" aria-live="polite">
+                          Hiển thị {visibleQuestions.length}/{lesson.questions.length} câu
+                        </p>
+                        {visibleQuestions.length === 0 ? (
+                          <p role="status" className="rounded-md border border-dashed px-3 py-4 text-center text-sm text-muted-foreground">
+                            Không có câu nào trong bộ lọc này.
+                          </p>
+                        ) : (
+                          <div className="space-y-2">
+                            {visibleQuestions.map((question) => (
+                              <article
+                                key={question.id}
+                                className={`space-y-2 rounded-lg border p-3 text-sm ${
+                                  question.correct
+                                    ? "border-success/30 bg-success/5"
+                                    : "border-destructive/30 bg-destructive/5"
+                                }`}
+                              >
+                                <div className="flex items-center gap-2">
+                                  {question.correct
+                                    ? <Check className="h-4 w-4 text-success" aria-hidden="true" />
+                                    : <X className="h-4 w-4 text-destructive" aria-hidden="true" />}
+                                  <span className="font-medium">
+                                    Câu {question.number} · {question.correct ? "Đúng" : "Sai"}
+                                  </span>
+                                </div>
+                                <p className="font-medium">{question.prompt}</p>
+                                <p className="text-muted-foreground">
+                                  Bạn trả lời: <span className="font-medium text-foreground">{question.given || "Chưa trả lời"}</span>
+                                </p>
+                                <p className="text-muted-foreground">
+                                  Đáp án: <span className="font-medium text-foreground">{question.correctAnswer}</span>
+                                </p>
+                              </article>
+                            ))}
+                          </div>
+                        )}
+                      </section>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </section>
         )}

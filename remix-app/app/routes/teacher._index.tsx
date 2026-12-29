@@ -7,6 +7,7 @@ import { formatSchedule, formatNextClass, getNextClassTime, getVietnameseDateStr
 import { AppShell } from "~/components/layout/app-shell";
 import { useModalScrollLock } from "~/components/common/use-modal-scroll-lock";
 import { SearchableDropdown } from "~/components/common/searchable-dropdown";
+import { QuestionResultFilter } from "~/components/common/question-result-filter";
 import { Card, CardContent } from "~/components/ui/card";
 import {
   AlertCircle,
@@ -35,6 +36,7 @@ import {
 import { toast } from "sonner";
 import { prisma } from "~/lib/prisma.server";
 import { LESSON_TAB_KEYS } from "~/lib/lesson-tab-progress";
+import { getHskPracticeIndex } from "~/lib/hsk-practice";
 import {
   getGrammarActivityProgress,
   getBestScoreAttempt,
@@ -73,6 +75,7 @@ const DASHBOARD_ACTIVITIES = [
   { tab: "VOCABULARY_TEST", label: "Ôn từ vựng" },
   { tab: "GRAMMAR", label: "Ngữ pháp" },
   { tab: "TRANSLATION", label: "Luyện dịch" },
+  { tab: "HSK_PRACTICE", label: "Luyện tập HSK" },
   { tab: "WORKBOOK", label: "Sách bài tập" },
 ] as const;
 
@@ -300,6 +303,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
       : submission.answers,
   });
   const submissionsWithAcceptedAnswers = translationSubmissions.map(includeAcceptedAnswers);
+  const hskPracticeSubmissions = submissionsWithAcceptedAnswers.filter(
+    (submission) => submission.source === "HSK_PRACTICE",
+  );
+  const translationSubmissionsWithAnswers = submissionsWithAcceptedAnswers.filter(
+    (submission) => submission.source === "TRANSLATION",
+  );
   const initialSubmissionWithAcceptedAnswers = initialTranslationSubmission
     ? includeAcceptedAnswers(initialTranslationSubmission)
     : null;
@@ -541,7 +550,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
               lastAttemptAt: true,
               updatedAt: true,
               attempts: {
-                where: { tab: { in: DASHBOARD_ACTIVITIES.map((activity) => activity.tab) } },
+                where: { tab: { in: [...LESSON_TAB_KEYS] } },
                 orderBy: { completedAt: "desc" },
                 take: 1,
                 select: {
@@ -973,6 +982,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
         GRAMMAR: lesson._count.grammarSections > 0,
         WORKBOOK: lesson.learningBlocks.some((block) => block.type === "WORKBOOK" && block.required),
         TRANSLATION: lesson._count.translationQuestions > 0,
+        HSK_PRACTICE: getHskPracticeIndex(cls.course.code, index + 1) !== null,
       },
     }));
     const reviews = courseReviewSets.map((reviewSet, index) => ({
@@ -1101,10 +1111,27 @@ export async function loader({ request }: LoaderFunctionArgs) {
             ? bestVocabularyTestAttemptByUserLesson.get(`${enrollment.userId}:${lesson.id}`) ?? progress?.attempts[0]
             : progress?.attempts[0];
           const translationSubmission = tab === "TRANSLATION"
-            ? translationSubmissions.find((submission) =>
+            ? translationSubmissionsWithAnswers.find((submission) =>
                 submission.lesson.id === lesson.id && submission.student.id === enrollment.userId
               )
             : undefined;
+          const studentLessonHskSubmissions = tab === "HSK_PRACTICE"
+            ? hskPracticeSubmissions.filter((submission) =>
+                submission.lesson.id === lesson.id && submission.student.id === enrollment.userId
+              )
+            : [];
+          const hskPracticeSubmission = studentLessonHskSubmissions.find(
+            (submission) => submission.status === "SUBMITTED",
+          ) ?? studentLessonHskSubmissions[0];
+          const gradedHskSubmissions = studentLessonHskSubmissions.filter(
+            (submission) => submission.status === "GRADED",
+          );
+          const hskPracticeScore = gradedHskSubmissions.length > 0
+            ? gradedHskSubmissions.reduce(
+                (sum, submission) => sum + ((submission.score ?? 0) / Math.max(1, submission.maxScore)) * 100,
+                0,
+              ) / gradedHskSubmissions.length
+            : null;
           const pendingWorkbookAttemptId = tab === "WORKBOOK"
             ? pendingWorkbookAttemptByUserLesson.get(`${enrollment.userId}:${lesson.id}`) ?? null
             : null;
@@ -1203,10 +1230,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
               ? grammarProgress.completed
             : tab === "TRANSLATION"
               ? translationSubmission?.status === "GRADED"
+            : tab === "HSK_PRACTICE"
+              ? hskPracticeSubmission?.status === "GRADED"
               : progress?.completed === true;
           const hasStarted = Boolean(
             attempt
             || translationSubmission
+            || hskPracticeSubmission
             || (tab === "LESSON" && lessonScriptProgress.started)
             || (tab === "GRAMMAR" && grammarProgress.hasStarted)
             || progress?.opened
@@ -1220,6 +1250,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
             : tab === "GRAMMAR" && grammarProgress.waiting
               ? "waiting"
               : tab === "TRANSLATION" && translationSubmission?.status === "SUBMITTED"
+                ? "waiting"
+              : tab === "HSK_PRACTICE" && hskPracticeSubmission?.status === "SUBMITTED"
                 ? "waiting"
               : completed
                 ? "completed"
@@ -1235,6 +1267,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
                 ? lessonScriptProgress.score
                 : tab === "TRANSLATION" && translationSubmission?.status === "GRADED"
                   ? ((translationSubmission.score ?? 0) / Math.max(1, translationSubmission.maxScore)) * 100
+                : tab === "HSK_PRACTICE" && hskPracticeSubmission?.status === "GRADED"
+                  ? hskPracticeScore ?? 0
                 : grammarSummary && grammarSummary.totalCount > 0
                   ? (grammarSummary.correctCount / grammarSummary.totalCount) * 100
                   : attempt?.score ?? progress?.currentScore ?? progress?.bestScore ?? progress?.percent ?? 0),
@@ -1252,6 +1286,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
               : grammarSummary?.totalCount ?? attempt?.totalCount,
             wrongAnswers: tab === "PHONETICS" ? phoneticsWrongAnswers : reviewableAttemptResults,
             translationSubmissionId: translationSubmission?.id ?? null,
+            hskPracticeSubmissionId: hskPracticeSubmission?.id ?? null,
             pendingWorkbookAttemptId,
           };
           }),
@@ -1432,6 +1467,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
         }];
       }),
       pendingTranslationSubmissions: submissionsWithAcceptedAnswers.filter((submission) =>
+        submission.source === "TRANSLATION"
+        && submission.status === "SUBMITTED"
+        && submission.lesson.courseId === cls.courseId
+        && cls.enrollments.some((enrollment) => enrollment.userId === submission.student.id)
+      ),
+      pendingHskPracticeSubmissions: hskPracticeSubmissions.filter((submission) =>
         submission.status === "SUBMITTED"
         && submission.lesson.courseId === cls.courseId
         && cls.enrollments.some((enrollment) => enrollment.userId === submission.student.id)
@@ -1668,6 +1709,9 @@ export async function action({ request }: ActionFunctionArgs) {
       answer: typeof record.answer === "string" ? record.answer : "",
       teacherComment: String(form.get(`translation-comment-${questionId}`) ?? "").trim(),
       teacherCorrect: gradeByQuestionId.get(questionId) === true,
+      source: submission.source,
+      ...(typeof record.sectionIndex === "number" ? { sectionIndex: record.sectionIndex } : {}),
+      ...(typeof record.sectionTitle === "string" ? { sectionTitle: record.sectionTitle } : {}),
       acceptedAnswers: Array.isArray(record.acceptedAnswers)
         ? record.acceptedAnswers.filter((answer): answer is string => typeof answer === "string")
         : [],
@@ -1686,33 +1730,36 @@ export async function action({ request }: ActionFunctionArgs) {
       gradedAt: new Date(),
     },
   });
-  const translationAttempt = await prisma.lessonTabAttempt.findFirst({
-    where: { userId: submission.studentId, lessonId: submission.lessonId, tab: "TRANSLATION" },
-    orderBy: { completedAt: "desc" },
-    select: { id: true },
-  });
-  if (translationAttempt) {
-    await prisma.lessonTabAttempt.update({
-      where: { id: translationAttempt.id },
-      data: {
-        score,
-        passed: score >= maxScore * 0.5,
-        completedAt: new Date(),
-        details: { submissionId, status: "GRADED", score, totalQuestions: Array.isArray(submission.answers) ? submission.answers.length : 0 },
-      },
+  if (submission.source === "TRANSLATION") {
+    const translationAttempt = await prisma.lessonTabAttempt.findFirst({
+      where: { userId: submission.studentId, lessonId: submission.lessonId, tab: "TRANSLATION" },
+      orderBy: { completedAt: "desc" },
+      select: { id: true },
     });
+    if (translationAttempt) {
+      await prisma.lessonTabAttempt.update({
+        where: { id: translationAttempt.id },
+        data: {
+          score,
+          passed: score >= maxScore * 0.5,
+          completedAt: new Date(),
+          details: { submissionId, status: "GRADED", score, totalQuestions: Array.isArray(submission.answers) ? submission.answers.length : 0 },
+        },
+      });
+    }
   }
+  const isHskPracticeSubmission = submission.source === "HSK_PRACTICE";
   const notificationData = {
     actorId: user.id,
-    title: "Giáo viên đã trả bài luyện dịch",
+    title: isHskPracticeSubmission ? "Giáo viên đã chấm bài luyện tập HSK" : "Giáo viên đã trả bài luyện dịch",
     message: `Bài “${submission.lesson.title}” đã được chấm: ${score}/${maxScore}.${teacherComment ? ` Nhận xét: ${teacherComment}` : ""}`,
-    targetUrl: `/student/courses/${submission.lesson.courseId}/lessons/${submission.lesson.id}?tab=TRANSLATION`,
+    targetUrl: `/student/courses/${submission.lesson.courseId}/lessons/${submission.lesson.id}?tab=${isHskPracticeSubmission ? "HSK_PRACTICE" : "TRANSLATION"}`,
     readAt: null,
   };
   const existingNotification = await prisma.userNotification.updateMany({
     where: {
       recipientId: submission.studentId,
-      kind: "TRANSLATION_GRADED",
+      kind: isHskPracticeSubmission ? "HSK_PRACTICE_GRADED" : "TRANSLATION_GRADED",
       entityId: submissionId,
     },
     data: notificationData,
@@ -1722,7 +1769,7 @@ export async function action({ request }: ActionFunctionArgs) {
       data: {
         ...notificationData,
         recipientId: submission.studentId,
-        kind: "TRANSLATION_GRADED",
+        kind: isHskPracticeSubmission ? "HSK_PRACTICE_GRADED" : "TRANSLATION_GRADED",
         entityId: submissionId,
       },
     });
@@ -1838,7 +1885,7 @@ export default function TeacherIndex() {
   const [unsavedReviewCloseTarget, setUnsavedReviewCloseTarget] = useState<"queue" | "progress" | null>(null);
   const [dirtyReviewAttemptIds, setDirtyReviewAttemptIds] = useState<Set<string>>(() => new Set());
   const [reviewGradeOverrides, setReviewGradeOverrides] = useState<Record<string, boolean>>({});
-  const [pendingGradingTab, setPendingGradingTab] = useState<"grammar" | "translation" | "workbook">("grammar");
+  const [pendingGradingTab, setPendingGradingTab] = useState<"grammar" | "translation" | "hskPractice" | "workbook">("grammar");
   const [gradingAttemptId, setGradingAttemptId] = useState<string | null>(null);
   const [workbookGradingAttemptId, setWorkbookGradingAttemptId] = useState<string | null>(null);
   const [selectedTranslationSubmissionId, setSelectedTranslationSubmissionId] = useState<string | null>(initialTranslationSubmission?.id ?? null);
@@ -1935,7 +1982,8 @@ export default function TeacherIndex() {
     ? [
         { id: "grammar" as const, label: "Ngữ pháp", count: pendingGrammarClass.pendingGrammarAttempts.length },
         { id: "translation" as const, label: "Luyện dịch", count: pendingGrammarClass.pendingTranslationSubmissions.length },
-      { id: "workbook" as const, label: "Sách bài tập", count: pendingGrammarClass.pendingWorkbookAttempts.length },
+        { id: "hskPractice" as const, label: "Luyện tập HSK", count: pendingGrammarClass.pendingHskPracticeSubmissions.length },
+        { id: "workbook" as const, label: "Sách bài tập", count: pendingGrammarClass.pendingWorkbookAttempts.length },
       ].filter((tab) => tab.count > 0)
     : [];
   const activePendingGradingTab = pendingGradingTabs.some((tab) => tab.id === pendingGradingTab)
@@ -2147,7 +2195,10 @@ export default function TeacherIndex() {
   const visibleTranslationQuestionCount = translationQuestionFilterCounts[translationQuestionFilter];
   const nextTranslationSubmission = selectedTranslationClass?.pendingTranslationSubmissions.find(
     (submission) => submission.id !== selectedTranslationSubmissionId,
+  ) ?? selectedTranslationClass?.pendingHskPracticeSubmissions.find(
+    (submission) => submission.id !== selectedTranslationSubmissionId,
   ) ?? null;
+  const selectedIsHskPracticeSubmission = selectedTranslationSubmission?.source === "HSK_PRACTICE";
   const translationQuestionsFullyGraded = selectedTranslationAnswers.length > 0
     && selectedTranslationAnswers.every((item) =>
       typeof item.questionId === "string"
@@ -2179,7 +2230,9 @@ export default function TeacherIndex() {
               item.questionId,
               typeof item.teacherCorrect === "boolean"
                 ? item.teacherCorrect
-                : suggestTranslationAnswerCorrect(
+                : selectedTranslationSubmission.source === "HSK_PRACTICE"
+                  ? null
+                  : suggestTranslationAnswerCorrect(
                     typeof item.answer === "string" ? item.answer : "",
                     typeof item.sampleAnswer === "string" ? item.sampleAnswer : "",
                     item.acceptedAnswers ?? [],
@@ -2277,6 +2330,7 @@ export default function TeacherIndex() {
   const classesNeedingGrading = classSummaries.filter((cls) =>
     cls.pendingGrammarAttempts.length > 0
     || cls.pendingTranslationSubmissions.length > 0
+    || cls.pendingHskPracticeSubmissions.length > 0
     || cls.pendingWorkbookAttempts.length > 0
     || cls.pendingAssessmentAttempts.length > 0
     || pendingReviewClassIds.has(cls.id),
@@ -2285,6 +2339,7 @@ export default function TeacherIndex() {
     total
     + cls.pendingGrammarAttempts.length
     + cls.pendingTranslationSubmissions.length
+    + cls.pendingHskPracticeSubmissions.length
     + cls.pendingWorkbookAttempts.length
     + cls.pendingAssessmentAttempts.reduce((count, item) => count + item.count, 0)
     + pendingReviews.filter((attempt) => attempt.classId === cls.id).length,
@@ -2886,6 +2941,7 @@ export default function TeacherIndex() {
                     const selected = cls.id === selectedClass?.id;
                     const pendingCount = cls.pendingGrammarAttempts.length
                       + cls.pendingTranslationSubmissions.length
+                      + cls.pendingHskPracticeSubmissions.length
                       + cls.pendingWorkbookAttempts.length;
                     const classPendingReviews = pendingReviews.filter((attempt) => attempt.classId === cls.id);
                     const classPendingAssessments = cls.pendingAssessmentAttempts;
@@ -2926,7 +2982,9 @@ export default function TeacherIndex() {
                                       ? "grammar"
                                       : cls.pendingTranslationSubmissions.length > 0
                                         ? "translation"
-                                        : "workbook",
+                                        : cls.pendingHskPracticeSubmissions.length > 0
+                                          ? "hskPractice"
+                                          : "workbook",
                                   );
                                   setGradingQueue(cls.pendingGrammarAttempts.map((attempt) => ({ courseId: cls.courseId, attempt })));
                                   setGradingQueueIndex(null);
@@ -3569,6 +3627,10 @@ export default function TeacherIndex() {
                                             && result?.status === "waiting"
                                             ? result.translationSubmissionId
                                             : null;
+                                          const pendingHskPracticeSubmissionId = activity.tab === "HSK_PRACTICE"
+                                            && result?.status === "waiting"
+                                            ? result.hskPracticeSubmissionId
+                                            : null;
                                           const pendingWorkbookAttemptId = activity.tab === "WORKBOOK"
                                             && result?.status === "waiting"
                                             ? result.pendingWorkbookAttemptId
@@ -3634,13 +3696,15 @@ export default function TeacherIndex() {
                                             <td key={activity.tab} className="px-2 py-2 text-center">
                                               {!result || result.status === "unavailable" ? (
                                                 <span className="text-xs text-muted-foreground">Không áp dụng</span>
-                                              ) : result.status === "waiting" && (pending || pendingTranslationSubmissionId || pendingWorkbookAttemptId) ? (
+                                              ) : result.status === "waiting" && (pending || pendingTranslationSubmissionId || pendingHskPracticeSubmissionId || pendingWorkbookAttemptId) ? (
                                                 <button
                                                   type="button"
                                                   aria-haspopup="dialog"
                                                   onClick={() => {
                                                     if (pendingTranslationSubmissionId) {
                                                       setSelectedTranslationSubmissionId(pendingTranslationSubmissionId);
+                                                    } else if (pendingHskPracticeSubmissionId) {
+                                                      setSelectedTranslationSubmissionId(pendingHskPracticeSubmissionId);
                                                     } else if (pending) {
                                                       startGradingQueue(
                                                         selectedClass.id,
@@ -3681,6 +3745,16 @@ export default function TeacherIndex() {
                                                     title="Xem bài luyện dịch"
                                                     aria-label={`Xem bài luyện dịch của ${student.student.name ?? student.student.email}`}
                                                     onClick={() => setSelectedTranslationSubmissionId(result.translationSubmissionId)}
+                                                    className={`${tileClassName} cursor-pointer transition-shadow hover:ring-2 hover:ring-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+                                                  >
+                                                    {tileContent}
+                                                  </button>
+                                                ) : activity.tab === "HSK_PRACTICE" && result.hskPracticeSubmissionId ? (
+                                                  <button
+                                                    type="button"
+                                                    title="Xem bài luyện tập HSK"
+                                                    aria-label={`Xem kết quả luyện tập HSK của ${student.student.name ?? student.student.email}`}
+                                                    onClick={() => setSelectedTranslationSubmissionId(result.hskPracticeSubmissionId)}
                                                     className={`${tileClassName} cursor-pointer transition-shadow hover:ring-2 hover:ring-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
                                                   >
                                                     {tileContent}
@@ -4066,6 +4140,7 @@ export default function TeacherIndex() {
           && (
             pendingGrammarClass.pendingGrammarAttempts.length > 0
             || pendingGrammarClass.pendingTranslationSubmissions.length > 0
+              || pendingGrammarClass.pendingHskPracticeSubmissions.length > 0
             || pendingGrammarClass.pendingWorkbookAttempts.length > 0
           )
           && !gradingAttemptId
@@ -4092,6 +4167,7 @@ export default function TeacherIndex() {
                   <p className="mt-1 text-[13px] text-muted-foreground">
                     {pendingGrammarClass.pendingGrammarAttempts.length
                       + pendingGrammarClass.pendingTranslationSubmissions.length
+                      + pendingGrammarClass.pendingHskPracticeSubmissions.length
                       + pendingGrammarClass.pendingWorkbookAttempts.length} bài đang chờ chấm
                   </p>
                 </div>
@@ -4227,6 +4303,47 @@ export default function TeacherIndex() {
                   ) : (
                     <p className="py-10 text-center text-sm text-muted-foreground">
                       Không còn bài luyện dịch nào đang chờ chấm.
+                    </p>
+                  )
+                ) : activePendingGradingTab === "hskPractice" ? (
+                  pendingGrammarClass.pendingHskPracticeSubmissions.length > 0 ? (
+                    <ul className="divide-y">
+                      {pendingGrammarClass.pendingHskPracticeSubmissions.map((submission) => {
+                        const firstAnswer = Array.isArray(submission.answers) ? submission.answers[0] : null;
+                        const sectionTitle = isRecord(firstAnswer) && typeof firstAnswer.sectionTitle === "string"
+                          ? firstAnswer.sectionTitle
+                          : "Luyện tập HSK";
+                        return (
+                          <li key={submission.id}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPendingGrammarClassId(null);
+                                setGradingQueueIndex(null);
+                                setSelectedClassId(pendingGrammarClass.id);
+                                setSelectedTranslationSubmissionId(submission.id);
+                              }}
+                              className="group flex min-h-[68px] w-full items-center justify-between gap-4 py-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                            >
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate text-[13px] font-semibold text-foreground">
+                                  {submission.lesson.title} · {sectionTitle}
+                                </span>
+                                <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                                  Học viên: <span className="font-medium text-foreground">{submission.student.name ?? submission.student.email}</span>
+                                </span>
+                              </span>
+                              <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-primary px-3 text-xs font-semibold text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                                Chấm bài <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <p className="py-10 text-center text-sm text-muted-foreground">
+                      Không còn phần luyện tập HSK nào đang chờ chấm.
                     </p>
                   )
                 ) : (
@@ -5693,38 +5810,15 @@ export default function TeacherIndex() {
                       </p>
                     )}
                     {gradingData.attempt.results.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card px-3 py-2.5" role="group" aria-label="Lọc câu theo kết quả chấm">
-                        <span className="mr-1 text-xs font-medium text-muted-foreground">Lọc câu:</span>
-                        {([
+                      <QuestionResultFilter
+                        value={grammarQuestionFilter}
+                        onChange={setGrammarQuestionFilter}
+                        options={[
                           { value: "all", label: "Tất cả", count: grammarQuestionFilterCounts.all },
                           { value: "correct", label: "Đúng", count: grammarQuestionFilterCounts.correct },
                           { value: "incorrect", label: "Sai", count: grammarQuestionFilterCounts.incorrect },
-                        ] as const).map((option) => {
-                          const isSelected = grammarQuestionFilter === option.value;
-                          const selectedClassName = option.value === "correct"
-                            ? "border-success/30 bg-success/10 text-success"
-                            : option.value === "incorrect"
-                              ? "border-destructive/30 bg-destructive/10 text-destructive"
-                              : "border-primary/30 bg-primary/10 text-primary";
-                          return (
-                            <button
-                              key={option.value}
-                              type="button"
-                              aria-pressed={isSelected}
-                              aria-label={`${option.label}: ${option.count} câu`}
-                              onClick={() => setGrammarQuestionFilter(option.value)}
-                              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                                isSelected
-                                  ? selectedClassName
-                                  : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
-                              }`}
-                            >
-                              {option.label}
-                              <span className="tabular-nums opacity-75">{option.count}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
+                        ]}
+                      />
                     )}
                     {visibleGrammarResults.map(({ result, index, grade }) => {
                       if (!grade) return null;
@@ -6062,7 +6156,9 @@ export default function TeacherIndex() {
             >
               <header className="flex shrink-0 items-start justify-between gap-3 border-b p-4 sm:p-5">
                 <div className="min-w-0">
-                  <h2 id="translation-grading-title" className="text-lg font-semibold">Chấm bài Luyện dịch</h2>
+                  <h2 id="translation-grading-title" className="text-lg font-semibold">
+                    Chấm bài {selectedIsHskPracticeSubmission ? "Luyện tập HSK" : "Luyện dịch"}
+                  </h2>
                   {selectedTranslationClass && (
                     <p className="mt-1 text-sm font-medium text-primary">
                       {selectedTranslationLessonOrder && selectedTranslationClass.lessons.length > 0
@@ -6072,12 +6168,12 @@ export default function TeacherIndex() {
                       {formatSchedule(selectedTranslationClass.schedule) ? ` ${formatSchedule(selectedTranslationClass.schedule)}` : ""}
                     </p>
                   )}
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {selectedTranslationSubmission.student?.name ?? selectedTranslationSubmission.student?.email}
-                    {" · "}{selectedTranslationSubmission.lesson.title}
-                  </p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {selectedTranslationSubmission.student?.name ?? selectedTranslationSubmission.student?.email}
+                      {" · "}{selectedTranslationSubmission.lesson.title}
+                    </p>
                 </div>
-                <button type="button" aria-label="Đóng bài luyện dịch" onClick={() => {
+                <button type="button" aria-label={`Đóng bài ${selectedIsHskPracticeSubmission ? "luyện tập HSK" : "luyện dịch"}`} onClick={() => {
                   handledTranslationGradeSubmissionId.current = null;
                   setSelectedTranslationSubmissionId(null);
                 }} className="rounded-md p-2 text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -6087,7 +6183,9 @@ export default function TeacherIndex() {
 
               <div ref={translationGradingContentRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
                 <p className="text-sm text-muted-foreground">
-                  Gợi ý tự chấm dựa trên đáp án mẫu và đáp án khác được chấp nhận; hãy kiểm tra trước khi lưu. Bạn có thể đổi lựa chọn Đúng/Sai.
+                  {selectedIsHskPracticeSubmission
+                    ? "Đối chiếu câu trả lời với đáp án tham khảo rồi đánh giá từng câu. Bạn có thể đổi lựa chọn trước khi lưu."
+                    : "Gợi ý tự chấm dựa trên đáp án mẫu và đáp án khác được chấp nhận; hãy kiểm tra trước khi lưu. Bạn có thể đổi lựa chọn Đúng/Sai."}
                 </p>
                 <div className="space-y-2">
                   <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Lọc câu theo kết quả chấm">
@@ -6184,9 +6282,11 @@ export default function TeacherIndex() {
                             <XCircle className="mr-1.5 h-4 w-4" aria-hidden="true" />
                             Sai
                           </Button>
-                          <span className="text-xs text-muted-foreground">
-                            Gợi ý tự chấm: {autoCorrect === null ? "Chưa đủ dữ liệu" : autoCorrect ? "Đúng" : "Sai"}
-                          </span>
+                          {!selectedIsHskPracticeSubmission && (
+                            <span className="text-xs text-muted-foreground">
+                              Gợi ý tự chấm: {autoCorrect === null ? "Chưa đủ dữ liệu" : autoCorrect ? "Đúng" : "Sai"}
+                            </span>
+                          )}
                         </div>
                         <label htmlFor={`translation-comment-${questionId || index}`} className="text-xs font-medium">
                           Đáp án/Nhận xét <span className="font-normal text-muted-foreground">(không bắt buộc)</span>

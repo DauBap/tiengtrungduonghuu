@@ -69,7 +69,7 @@ export async function validateAssessmentDraftScope(userId: string, scope: unknow
       const [questionCount, pendingSubmission] = await Promise.all([
         prisma.translationQuestion.count({ where: { lessonId: lesson.id } }),
         prisma.translationSubmission.findFirst({
-          where: { studentId: userId, lessonId: lesson.id, status: "SUBMITTED" },
+          where: { studentId: userId, lessonId: lesson.id, source: "TRANSLATION", status: "SUBMITTED" },
           select: { id: true },
         }),
       ]);
