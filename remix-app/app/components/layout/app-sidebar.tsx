@@ -84,9 +84,16 @@ const ROLE_NAV: Record<UserRole, NavItem[]> = {
     { label: "Bài cần chấm", href: "/student/assignments", icon: ClipboardCheck },
     { label: "Lịch học", href: "/student/schedule", icon: CalendarDays },
     { label: "Khóa học của tôi", href: "/student/courses", icon: BookOpen },
-    { label: "Hỏi & Đáp AI", href: "/student/hoi-dap-ai", icon: MessageCircle },
+    {
+      label: "Luyện tập",
+      href: "/student/practice",
+      icon: ListChecks,
+      children: [
+        { label: "Hỏi & Đáp AI", href: "/student/hoi-dap-ai", icon: MessageCircle },
+        { label: "Phi Đao", href: "/student/phi-dao", icon: Gamepad2 },
+      ],
+    },
     { label: "Bộ thủ", href: "/student/bo-thu", icon: Radical },
-    { label: "Phi Đao", href: "/student/phi-dao", icon: Gamepad2 },
   ],
 };
 

@@ -134,6 +134,28 @@ test("saves local uploads and serves byte ranges for audio", async (t) => {
   assert.equal(await response.text(), "audio");
 });
 
+test("saves mock exam images under the owning exam upload directory", async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "mock-exam-images-"));
+  const previousDirectory = process.env.UPLOADS_DIR;
+  process.env.UPLOADS_DIR = directory;
+  t.after(async () => {
+    if (previousDirectory === undefined) delete process.env.UPLOADS_DIR;
+    else process.env.UPLOADS_DIR = previousDirectory;
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  const url = await saveUploadedAsset(
+    new File(["image-data"], "question.png", { type: "image/png" }),
+    { kind: "mock-exam-image", mockExamId: "mock-exam-123" },
+  );
+  assert.ok(url);
+  assert.match(url, /^\/uploads\/images\/mock-exams\/mock-exam-123\/[0-9a-f-]+\.png$/);
+
+  const response = await serveStoredAsset(new Request("http://localhost"), url);
+  assert.equal(response.headers.get("Content-Type"), "image/png");
+  assert.equal(await response.text(), "image-data");
+});
+
 test("serves legacy public audio files stored with an uploads URL", async () => {
   const response = await serveStoredAsset(
     new Request("http://localhost", { headers: { Range: "bytes=0-3" } }),

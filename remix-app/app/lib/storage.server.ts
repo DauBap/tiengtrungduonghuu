@@ -7,11 +7,12 @@ import { Readable } from "node:stream";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import { pipeline } from "node:stream/promises";
 
-export type AssetKind = "workbook-image" | "lesson-audio" | "vocab-audio";
+export type AssetKind = "workbook-image" | "mock-exam-image" | "lesson-audio" | "vocab-audio";
 
 export interface SaveAssetOptions {
   kind: AssetKind;
   lessonId?: string;
+  mockExamId?: string;
   sectionId?: string;
   questionId?: string;
   speakerId?: string;
@@ -366,7 +367,10 @@ export async function saveUploadedAsset(
 ): Promise<string | null> {
   if (!file || !file.name) return null;
 
-  if (options.kind === "workbook-image" && !file.type.startsWith("image/")) return null;
+  if (
+    (options.kind === "workbook-image" || options.kind === "mock-exam-image")
+    && !file.type.startsWith("image/")
+  ) return null;
   if (
     (options.kind === "lesson-audio" || options.kind === "vocab-audio")
     && !file.type.startsWith("audio/")
@@ -377,7 +381,9 @@ export async function saveUploadedAsset(
       ? path.join("audio", "lessons", options.lessonId || "lesson")
       : options.kind === "vocab-audio"
         ? path.join("audio", "vocab", options.lessonId || "lesson")
-        : path.join("images", "workbooks", options.lessonId || "lesson");
+        : options.kind === "mock-exam-image"
+          ? path.join("images", "mock-exams", options.mockExamId || "mock-exam")
+          : path.join("images", "workbooks", options.lessonId || "lesson");
   const sourceName = file.name.replace(/\\/g, "/").split("/").pop() || "audio";
   const sourceExtension = path.extname(sourceName);
   const extension = sourceExtension.replace(/[^a-z0-9.]/gi, "") || ".bin";

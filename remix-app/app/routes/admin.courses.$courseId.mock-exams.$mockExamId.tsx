@@ -1,6 +1,7 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { Form, Link, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
-import { ArrowLeft, FileCheck2, Plus, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, FileCheck2, ImagePlus, Plus, Trash2, Upload, X } from "lucide-react";
 import { AppShell } from "~/components/layout/app-shell";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card";
@@ -9,6 +10,7 @@ import { Label } from "~/components/ui/label";
 import { Textarea } from "~/components/ui/textarea";
 import { prisma } from "~/lib/prisma.server";
 import { requireRole } from "~/lib/session.server";
+import { saveUploadedAsset } from "~/lib/storage.server";
 
 const MOCK_QUESTION_TYPES = ["SINGLE_CHOICE", "MULTIPLE_CHOICE", "LISTENING"] as const;
 type MockQuestionType = (typeof MOCK_QUESTION_TYPES)[number];
@@ -146,7 +148,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
     const typeValue = String(form.get("type") ?? "SINGLE_CHOICE");
     const points = Number(form.get("points"));
     const audioUrl = String(form.get("audioUrl") ?? "").trim();
-    const imageUrl = String(form.get("imageUrl") ?? "").trim();
     if (!prompt) return { error: "Vui lòng nhập nội dung câu hỏi." };
     if (!isMockQuestionType(typeValue)) return { error: "Dạng câu hỏi không hợp lệ." };
     const type = typeValue;
@@ -165,6 +166,27 @@ export async function action({ request, params }: ActionFunctionArgs) {
         select: { id: true },
       });
       if (!ownedQuestion) return { error: "Không tìm thấy câu hỏi." };
+    }
+
+    const imageFileValue = form.get("questionImageFile");
+    const imageFile = imageFileValue instanceof File ? imageFileValue : null;
+    const hasImageFile = Boolean(imageFile?.name);
+    if (hasImageFile && imageFile) {
+      if (imageFile.size === 0) return { error: "Ảnh đang trống, vui lòng chọn tệp khác." };
+      if (!imageFile.type.startsWith("image/")) return { error: "Vui lòng chọn một tệp hình ảnh." };
+    }
+    let imageUrl = String(form.get("imageUrl") ?? "").trim();
+    if (form.get("removeImage") === "true") imageUrl = "";
+    if (hasImageFile && imageFile) {
+      const uploadedUrl = await saveUploadedAsset(imageFile, {
+        kind: "mock-exam-image",
+        mockExamId,
+      });
+      if (!uploadedUrl) return { error: "Không tải được ảnh. Vui lòng chọn một tệp hình ảnh hợp lệ." };
+      imageUrl = uploadedUrl;
+    }
+
+    if (intent === "question-edit") {
       await prisma.$transaction([
         prisma.mockExamQuestion.update({
           where: { id: questionId },
@@ -215,8 +237,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
 function QuestionEditor({
   sectionId,
   question,
+  isSubmitting,
 }: {
   sectionId: string;
+  isSubmitting: boolean;
   question?: {
     id: string;
     type: string;
@@ -228,11 +252,33 @@ function QuestionEditor({
   };
 }) {
   const options = question?.options ?? [];
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
+  const [removeImage, setRemoveImage] = useState(false);
+  const [previewError, setPreviewError] = useState(false);
+  const [localPreviewUrl, setLocalPreviewUrl] = useState("");
+
+  useEffect(() => {
+    if (!selectedImageFile) {
+      setLocalPreviewUrl("");
+      return;
+    }
+    const objectUrl = URL.createObjectURL(selectedImageFile);
+    setLocalPreviewUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [selectedImageFile]);
+
+  const imageUrl = localPreviewUrl || (removeImage ? "" : question?.imageUrl ?? "");
+
+  useEffect(() => setPreviewError(false), [imageUrl]);
+
   return (
-    <Form method="post" className="space-y-4 rounded-lg border p-4">
+    <Form method="post" encType="multipart/form-data" className="space-y-4 rounded-lg border p-4">
       <input type="hidden" name="intent" value={question ? "question-edit" : "question-create"} />
       <input type="hidden" name="sectionId" value={sectionId} />
       {question && <input type="hidden" name="questionId" value={question.id} />}
+      <input type="hidden" name="imageUrl" value={question?.imageUrl ?? ""} />
+      <input type="hidden" name="removeImage" value={removeImage ? "true" : "false"} />
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-2">
           <Label>Dạng câu hỏi</Label>
@@ -251,11 +297,92 @@ function QuestionEditor({
         <Label>Nội dung câu hỏi</Label>
         <Textarea name="prompt" rows={2} defaultValue={question?.prompt ?? ""} required />
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-2">
-          <Label>URL ảnh câu hỏi (nếu có)</Label>
-          <Input name="imageUrl" type="url" defaultValue={question?.imageUrl ?? ""} />
+      <div className="space-y-2">
+        <Label>Ảnh câu hỏi (không bắt buộc)</Label>
+        <input
+          ref={fileInputRef}
+          name="questionImageFile"
+          type="file"
+          accept="image/*"
+          tabIndex={-1}
+          aria-hidden="true"
+          className="sr-only"
+          onChange={(event) => {
+            setSelectedImageFile(event.currentTarget.files?.[0] ?? null);
+            setRemoveImage(false);
+            setPreviewError(false);
+          }}
+        />
+        <div className="flex flex-wrap items-center gap-3 rounded-md border border-dashed p-3">
+          {imageUrl ? (
+            <div className="flex min-w-0 items-center gap-3">
+              {previewError ? (
+                <div className="flex h-20 w-28 shrink-0 items-center justify-center rounded-md border bg-muted text-center text-xs text-muted-foreground">
+                  Không xem trước được ảnh
+                </div>
+              ) : (
+                <img
+                  src={imageUrl}
+                  alt="Xem trước ảnh câu hỏi"
+                  onError={() => setPreviewError(true)}
+                  className="h-20 w-28 shrink-0 rounded-md border bg-white object-contain p-1"
+                />
+              )}
+              <span className="min-w-0 break-all text-sm text-muted-foreground">
+                {selectedImageFile?.name ?? "Ảnh hiện tại"}
+              </span>
+            </div>
+          ) : (
+            <div className="flex min-h-20 items-center gap-2 text-sm text-muted-foreground" role="status">
+              <ImagePlus className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span>Chưa có ảnh câu hỏi</span>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              disabled={isSubmitting}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
+              {imageUrl ? "Đổi ảnh" : "Chọn ảnh"}
+            </Button>
+            {imageUrl && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="min-h-11"
+                disabled={isSubmitting}
+                onClick={() => {
+                  setSelectedImageFile(null);
+                  setRemoveImage(Boolean(question?.imageUrl));
+                  if (fileInputRef.current) fileInputRef.current.value = "";
+                }}
+              >
+                <X className="mr-2 h-4 w-4" aria-hidden="true" />
+                Gỡ ảnh
+              </Button>
+            )}
+            {!imageUrl && removeImage && question?.imageUrl && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="min-h-11"
+                disabled={isSubmitting}
+                onClick={() => setRemoveImage(false)}
+              >
+                Khôi phục ảnh cũ
+              </Button>
+            )}
+          </div>
         </div>
+        <p className="text-xs text-muted-foreground">
+          Ảnh mới sẽ được tải lên khi bấm lưu câu hỏi. Hỗ trợ các định dạng hình ảnh.
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-2">
           <Label>URL âm thanh (dạng Nghe)</Label>
           <Input name="audioUrl" type="url" defaultValue={question?.audioUrl ?? ""} />
@@ -290,7 +417,10 @@ function QuestionEditor({
         </p>
       </fieldset>
       <div className="flex justify-end">
-        <Button type="submit" size="sm"><Plus className="mr-1.5 h-4 w-4" />{question ? "Lưu câu hỏi" : "Thêm câu hỏi"}</Button>
+        <Button type="submit" size="sm" className="min-h-11" disabled={isSubmitting}>
+          <Plus className="mr-1.5 h-4 w-4" />
+          {isSubmitting ? "Đang lưu..." : question ? "Lưu câu hỏi" : "Thêm câu hỏi"}
+        </Button>
       </div>
     </Form>
   );
@@ -377,7 +507,11 @@ export default function AdminCourseMockExamEditor() {
                         Câu {questionIndex + 1}: {question.prompt} <span className="text-muted-foreground">({question.points} điểm)</span>
                       </summary>
                       <div className="mt-3 space-y-3">
-                        <QuestionEditor sectionId={section.id} question={question} />
+                        <QuestionEditor
+                          sectionId={section.id}
+                          question={question}
+                          isSubmitting={navigation.state === "submitting"}
+                        />
                         <Form method="post" onSubmit={(event) => { if (!window.confirm("Xóa câu hỏi này?")) event.preventDefault(); }}>
                           <input type="hidden" name="intent" value="question-delete" /><input type="hidden" name="questionId" value={question.id} />
                           <Button type="submit" variant="ghost" size="sm" className="text-destructive"><Trash2 className="mr-1.5 h-4 w-4" />Xóa câu hỏi</Button>
@@ -388,7 +522,9 @@ export default function AdminCourseMockExamEditor() {
                 </div>
                 <details className="rounded-lg border border-dashed p-3">
                   <summary className="cursor-pointer text-sm font-medium">Thêm câu hỏi</summary>
-                  <div className="mt-3"><QuestionEditor sectionId={section.id} /></div>
+                  <div className="mt-3">
+                    <QuestionEditor sectionId={section.id} isSubmitting={navigation.state === "submitting"} />
+                  </div>
                 </details>
               </section>
             ))}
