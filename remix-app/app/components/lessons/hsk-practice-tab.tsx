@@ -12,6 +12,7 @@ import { usePinyinVisibility } from "~/components/lessons/lesson-pinyin-visibili
 import {
   getHskPracticeTabState,
   getHskPracticeSlotFeedback,
+  getHskPracticePrompt,
   hskPracticeSubmissionViewSchema,
   type HskPracticeItem,
   type HskPracticeLesson,
@@ -496,6 +497,7 @@ export function HskPracticeTab({
               const selected = answers[answerId] ?? "";
               const questionNumber = itemIndex + 1;
               const feedback = getHskPracticeSlotFeedback(section, item, 0, selected);
+              const prompt = getHskPracticePrompt(item);
               const imageOrCue = item.img
                 ? <img src={item.img} alt={item.alt ?? item.vi ?? ""} className="mb-2 h-auto max-w-full rounded-md" loading="lazy" />
                 : item.cue
@@ -508,10 +510,11 @@ export function HskPracticeTab({
                     <span className="pt-1 text-sm text-muted-foreground">{questionNumber}.</span>
                     <div className="min-w-0 space-y-2">
                       {imageOrCue}
-                      {item.q && (
+                      {prompt && (
                         <p className="text-base leading-8">
-                          {section.t === "sel" && section.bank
-                            ? renderQuestionWithBlanks(item.q, data.pinyin, showPinyin, (slotIndex) => {
+                          {prompt.showPinyin
+                            ? section.t === "sel" && section.bank
+                              ? renderQuestionWithBlanks(prompt.text, data.pinyin, showPinyin, (slotIndex) => {
                                 const id = `${sectionIndex}-${itemIndex}-${slotIndex}`;
                                 const options = section.bank ?? [];
                                 const value = answers[id] ?? "";
@@ -546,10 +549,13 @@ export function HskPracticeTab({
                                   </Fragment>
                                 );
                               })
-                            : renderQuestionWithBlanks(item.q, data.pinyin, showPinyin, () => (
+                              : renderQuestionWithBlanks(prompt.text, data.pinyin, showPinyin, () => (
                                 <span className="mx-1 inline-block min-w-16 border-b-2 border-primary align-baseline" aria-label="Chỗ trống" />
-                              ))}
-                          {item.vi && <span className="ml-2 text-sm text-muted-foreground">{item.vi}</span>}
+                              ))
+                            : prompt.text}
+                          {prompt.supportingText && (
+                            <span className="ml-2 text-sm text-muted-foreground">{prompt.supportingText}</span>
+                          )}
                         </p>
                       )}
 

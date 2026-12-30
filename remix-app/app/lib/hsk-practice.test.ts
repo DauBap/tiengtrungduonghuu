@@ -6,6 +6,7 @@ import hsk3PracticeSource from "../content/hsk3-practice.json";
 import hsk4PracticeSource from "../content/hsk4-practice.json";
 import {
   getHskPracticeIndex,
+  getHskPracticePrompt,
   getHskPracticeSlotFeedback,
   hskPracticeAdminLessonSchema,
   hskPracticeContentSchema,
@@ -70,6 +71,20 @@ test("validates answer shapes and blank counts used by the shared renderer", () 
       }
     }
   }
+});
+
+test("uses the Vietnamese prompt when a question has no primary text", () => {
+  assert.deepEqual(getHskPracticePrompt({ q: "", vi: "“cảm ơn” viết là:" }), {
+    text: "“cảm ơn” viết là:",
+    showPinyin: false,
+    supportingText: null,
+  });
+  assert.deepEqual(getHskPracticePrompt({ q: "好", vi: "nghĩa là gì?" }), {
+    text: "好",
+    showPinyin: true,
+    supportingText: "nghĩa là gì?",
+  });
+  assert.equal(getHskPracticePrompt({}), null);
 });
 
 test("admin editor validation preserves every existing lesson and rejects broken answer data", () => {

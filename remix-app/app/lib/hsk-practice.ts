@@ -157,6 +157,18 @@ export type HskPracticeSection = z.infer<typeof hskPracticeSectionSchema>;
 export type HskPracticeItem = z.infer<typeof practiceItemSchema>;
 export type HskPracticeSubmissionView = z.infer<typeof hskPracticeSubmissionViewSchema>;
 
+export function getHskPracticePrompt(item: Pick<HskPracticeItem, "q" | "vi">) {
+  const question = item.q?.trim() ?? "";
+  const supportingText = item.vi?.trim() ?? "";
+  if (!question && !supportingText) return null;
+
+  return {
+    text: question || supportingText,
+    showPinyin: Boolean(question),
+    supportingText: question ? supportingText || null : null,
+  };
+}
+
 export function getHskPracticeSlotFeedback(
   section: HskPracticeSection,
   item: HskPracticeItem,
