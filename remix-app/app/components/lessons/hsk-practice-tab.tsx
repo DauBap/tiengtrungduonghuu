@@ -554,7 +554,7 @@ export function HskPracticeTab({
                               ))
                             : prompt.text}
                           {prompt.supportingText && (
-                            <span className="ml-2 text-sm text-muted-foreground">{prompt.supportingText}</span>
+                            <span className="ml-2">{prompt.supportingText}</span>
                           )}
                         </p>
                       )}
