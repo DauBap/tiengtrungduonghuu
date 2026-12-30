@@ -8,6 +8,7 @@ const practiceItemSchema = z.object({
   q: z.string().optional(),
   vi: z.string().optional(),
   o: z.array(z.string()).optional(),
+  bk: z.array(z.string()).optional(),
   a: z.unknown().optional(),
   e: z.string().optional(),
   m: z.string().optional(),
@@ -167,6 +168,13 @@ export function getHskPracticePrompt(item: Pick<HskPracticeItem, "q" | "vi">) {
     showPinyin: Boolean(question),
     supportingText: question ? supportingText || null : null,
   };
+}
+
+export function getHskPracticeOptions(
+  section: Pick<HskPracticeSection, "bank">,
+  item: Pick<HskPracticeItem, "bk">,
+) {
+  return item.bk?.length ? item.bk : section.bank ?? [];
 }
 
 export function getHskPracticeSlotFeedback(

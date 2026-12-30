@@ -6,6 +6,7 @@ import hsk3PracticeSource from "../content/hsk3-practice.json";
 import hsk4PracticeSource from "../content/hsk4-practice.json";
 import {
   getHskPracticeIndex,
+  getHskPracticeOptions,
   getHskPracticePrompt,
   getHskPracticeSlotFeedback,
   hskPracticeAdminLessonSchema,
@@ -85,6 +86,45 @@ test("uses the Vietnamese prompt when a question has no primary text", () => {
     supportingText: "nghĩa là gì?",
   });
   assert.equal(getHskPracticePrompt({}), null);
+});
+
+test("renders choices stored on each HSK2 lesson 11 dialogue question", () => {
+  const lesson = hskPracticeContentSchema.parse(hsk2PracticeSource).L[10];
+  assert.ok(lesson);
+  const section = lesson.s.find(({ h }) => h.includes("完成对话"));
+  assert.ok(section);
+  assert.equal(section.t, "sel");
+  assert.deepEqual(section.bank, []);
+
+  const expected = [
+    { options: ["开着", "坐着", "拿着"], answer: "拿着" },
+    { options: ["开着", "坐着", "拿着"], answer: "坐着" },
+    { options: ["开着", "坐着", "拿着"], answer: "开着" },
+    { options: ["下着雨", "红色的衣服", "开着没有"], answer: "红色的衣服" },
+    { options: ["下着雨", "红色的衣服", "开着没有"], answer: "下着雨" },
+    { options: ["下着雨", "红色的衣服", "开着没有"], answer: "开着没有" },
+    { options: ["最想去西安旅游", "最喜欢白色", "最好吃"], answer: "最好吃" },
+    { options: ["最想去西安旅游", "最喜欢白色", "最好吃"], answer: "最想去西安旅游" },
+    { options: ["最想去西安旅游", "最喜欢白色", "最好吃"], answer: "最喜欢白色" },
+  ];
+  assert.equal(section.items.length, expected.length);
+  section.items.forEach((item, index) => {
+    const expectedQuestion = expected[index];
+    assert.ok(expectedQuestion);
+    assert.deepEqual(getHskPracticeOptions(section, item), expectedQuestion.options);
+    assert.deepEqual(item.a, [[expectedQuestion.answer]]);
+  });
+});
+
+test("falls back to the section word bank when a question has no local choices", () => {
+  assert.deepEqual(
+    getHskPracticeOptions({ bank: ["开着", "坐着"] }, { bk: [] }),
+    ["开着", "坐着"],
+  );
+  assert.deepEqual(
+    getHskPracticeOptions({ bank: ["section option"] }, { bk: ["question option"] }),
+    ["question option"],
+  );
 });
 
 test("admin editor validation preserves every existing lesson and rejects broken answer data", () => {

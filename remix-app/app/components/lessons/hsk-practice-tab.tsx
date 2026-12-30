@@ -12,6 +12,7 @@ import { usePinyinVisibility } from "~/components/lessons/lesson-pinyin-visibili
 import {
   getHskPracticeTabState,
   getHskPracticeSlotFeedback,
+  getHskPracticeOptions,
   getHskPracticePrompt,
   hskPracticeSubmissionViewSchema,
   type HskPracticeItem,
@@ -481,7 +482,7 @@ export function HskPracticeTab({
             </div>
           )}
 
-          {section.t === "sel" && section.bank && (
+          {section.t === "sel" && section.bank && section.bank.length > 0 && (
             <div className="flex flex-wrap gap-2 rounded-md bg-muted/40 p-3" aria-label="Ngân hàng từ">
               {section.bank.map((word, index) => (
                 <span key={`${word}-${index}`} className="rounded border bg-background px-2 py-1 text-sm">
@@ -498,6 +499,7 @@ export function HskPracticeTab({
               const questionNumber = itemIndex + 1;
               const feedback = getHskPracticeSlotFeedback(section, item, 0, selected);
               const prompt = getHskPracticePrompt(item);
+              const options = getHskPracticeOptions(section, item);
               const imageOrCue = item.img
                 ? <img src={item.img} alt={item.alt ?? item.vi ?? ""} className="mb-2 h-auto max-w-full rounded-md" loading="lazy" />
                 : item.cue
@@ -513,10 +515,9 @@ export function HskPracticeTab({
                       {prompt && (
                         <p className="text-base leading-8">
                           {prompt.showPinyin
-                            ? section.t === "sel" && section.bank
+                            ? section.t === "sel" && options.length > 0
                               ? renderQuestionWithBlanks(prompt.text, data.pinyin, showPinyin, (slotIndex) => {
                                 const id = `${sectionIndex}-${itemIndex}-${slotIndex}`;
-                                const options = section.bank ?? [];
                                 const value = answers[id] ?? "";
                                 const feedback = getHskPracticeSlotFeedback(section, item, slotIndex, value);
                                 return (
