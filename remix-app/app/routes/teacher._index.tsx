@@ -2230,17 +2230,15 @@ export default function TeacherIndex() {
               item.questionId,
               typeof item.teacherCorrect === "boolean"
                 ? item.teacherCorrect
-                : selectedTranslationSubmission.source === "HSK_PRACTICE"
-                  ? null
-                  : suggestTranslationAnswerCorrect(
-                    typeof item.answer === "string" ? item.answer : "",
-                    typeof item.sampleAnswer === "string" ? item.sampleAnswer : "",
-                    item.acceptedAnswers ?? [],
-                  ),
+                : suggestTranslationAnswerCorrect(
+                  typeof item.answer === "string" ? item.answer : "",
+                  typeof item.sampleAnswer === "string" ? item.sampleAnswer : "",
+                  item.acceptedAnswers ?? [],
+                ),
             ]],
       ),
     ));
-  }, [selectedTranslationSubmissionId, selectedTranslationSubmission?.answers]);
+  }, [selectedTranslationSubmissionId, selectedTranslationSubmission?.answers, selectedTranslationSubmission?.source]);
   useEffect(() => {
     setProgressStatusFilter("all");
   }, [selectedClassId, selectedLessonId]);
@@ -6183,9 +6181,7 @@ export default function TeacherIndex() {
 
               <div ref={translationGradingContentRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
                 <p className="text-sm text-muted-foreground">
-                  {selectedIsHskPracticeSubmission
-                    ? "Đối chiếu câu trả lời với đáp án tham khảo rồi đánh giá từng câu. Bạn có thể đổi lựa chọn trước khi lưu."
-                    : "Gợi ý tự chấm dựa trên đáp án mẫu và đáp án khác được chấp nhận; hãy kiểm tra trước khi lưu. Bạn có thể đổi lựa chọn Đúng/Sai."}
+                  Gợi ý đúng/sai được đối chiếu với đáp án mẫu và đáp án thay thế (nếu có). Hãy kiểm tra trước khi lưu; bạn có thể đổi lựa chọn cho từng câu.
                 </p>
                 <div className="space-y-2">
                   <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Lọc câu theo kết quả chấm">
@@ -6282,11 +6278,9 @@ export default function TeacherIndex() {
                             <XCircle className="mr-1.5 h-4 w-4" aria-hidden="true" />
                             Sai
                           </Button>
-                          {!selectedIsHskPracticeSubmission && (
-                            <span className="text-xs text-muted-foreground">
-                              Gợi ý tự chấm: {autoCorrect === null ? "Chưa đủ dữ liệu" : autoCorrect ? "Đúng" : "Sai"}
-                            </span>
-                          )}
+                          <span className="text-xs text-muted-foreground">
+                            Gợi ý tự chấm: {autoCorrect === null ? "Chưa đủ dữ liệu" : autoCorrect ? "Đúng" : "Sai"}
+                          </span>
                         </div>
                         <label htmlFor={`translation-comment-${questionId || index}`} className="text-xs font-medium">
                           Đáp án/Nhận xét <span className="font-normal text-muted-foreground">(không bắt buộc)</span>
